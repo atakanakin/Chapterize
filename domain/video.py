@@ -3,6 +3,9 @@ import json
 from pathlib import Path
 from enum import Enum, auto
 from typing import Union, Optional
+
+import imageio_ffmpeg
+
 from model.streamer import StreamerBBox
 from service.detect_streamer import detect_streamer
 from utils.extract_frames import extract_frames
@@ -343,8 +346,9 @@ class Video:
 
         vf_string = f"ass='{str(subtitle_path)}':fontsdir='{fonts_dir}'"
 
+        # Homebrew's ffmpeg has no libass, so use the bundled build that does.
         cmd = [
-            "ffmpeg",
+            imageio_ffmpeg.get_ffmpeg_exe(),
             "-y",
             "-i",
             str(self.path),

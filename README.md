@@ -5,9 +5,10 @@ An automated pipeline that converts YouTube videos into **short-form vertical (9
 The pipeline performs the following steps:
 
 - **Download:** Fetches high-quality audio and video from YouTube.
-- **Advanced Transcription:**
-  - Uses `faster-whisper` for natural, high-accuracy timing.
-  - Performs **Speaker Diarization** using `whisperx` to identify who is speaking.
+- **Lightweight Transcription:**
+  - Uses [TinyASR](https://github.com/dkaraush/tinyasr) for text and word timing.
+  - Performs **Speaker Diarization** using `sherpa-onnx` to identify who is speaking.
+  - Runs on the CPU, with about 70 MB of models and no PyTorch.
 - **Content Analysis:** Uses Gemini to split the transcript into **meaningful chapters** and filters them by engagement score.
 - **Smart Video Processing:**
   - **Streamer Detection:** Automatically detects facecams/bounding boxes.
@@ -33,7 +34,8 @@ The pipeline performs the following steps:
 - `ffmpeg` and `ffprobe`
 - `uv` ([https://docs.astral.sh/uv/](https://docs.astral.sh/uv/))
 - **Google Gemini API Key** (for summarization)
-- **Hugging Face Token** (Required for Speaker Diarization models)
+- [Deno](https://deno.com) (`yt-dlp` needs it to download from YouTube)
+- An Apple Silicon Mac. On other platforms, build TinyASR first with `scripts/build_tinyasr.sh` (needs Rust).
 
 Required font:
 
@@ -50,11 +52,7 @@ Required font:
    uv sync
    ```
 
-2. **Hugging Face Permissions (Important):**
-   You must accept the user conditions for the following models on Hugging Face to use Diarization:
-
-- [pyannote/segmentation-3.0](https://huggingface.co/pyannote/segmentation-3.0)
-- [pyannote/speaker-diarization-3.1](https://huggingface.co/pyannote/speaker-diarization-3.1)
+2. **Models:** Nothing to do. The first run downloads them to `~/.cache/chapterize`.
 
 ---
 
@@ -70,11 +68,8 @@ Fill in `.env`:
 
 ```env
 GEMINI_API_KEY=YOUR_GEMINI_API_KEY
-GEMINI_MODEL=gemini-2.0-flash-exp
+GEMINI_MODEL=GEMINI_3_FLASH
 ENGAGEMENT_THRESHOLD=0.6
-
-# Required for WhisperX / Pyannote Diarization
-HF_TOKEN=hf_YourHuggingFaceTokenHere
 ```
 
 ---
@@ -82,8 +77,15 @@ HF_TOKEN=hf_YourHuggingFaceTokenHere
 ## Run
 
 ```bash
-uv run main.py
+uv run main.py --video "https://www.youtube.com/watch?v=VIDEO_ID"
 ```
+
+Options:
+
+- `--lang`: Language spoken in the video. Default: `tr`. Another language downloads its own 30-38 MB model.
+- `--speakers`: Number of speakers. It is estimated when omitted, but giving it makes the subtitle colors more reliable.
+
+Run the tests with `uv run pytest`.
 
 Default output directories:
 
@@ -125,6 +127,5 @@ Intermediate files are stored in `data/` subdirectories and cleaned up after pro
 
 ## Notes
 
-- **Hybrid Transcriber:** The project uses a custom hybrid approach. `faster-whisper` is used for ASR (Text & Timing) to ensure natural flow, while `whisperx` is injected solely for Speaker Identification.
-- **PyTorch 2.6+:** The codebase includes patches to handle security restrictions in newer PyTorch versions regarding model loading.
+- **TinyASR library:** `native/` holds the compiled library (Apache-2.0, see `native/LICENSE-tinyasr`). Its commit is pinned in `scripts/build_tinyasr.sh` and must match the one in `utils/model_store.py`.
 - **Orchestration:** The entire pipeline logic lives in `run.py`.
