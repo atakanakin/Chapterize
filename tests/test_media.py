@@ -15,20 +15,25 @@ def tone(tmp_path):
     return path
 
 
-def test_samples_can_be_read_from_a_time_range(tone):
-    from utils.media import load_samples
-
-    assert len(load_samples(tone, 0.25, 0.75)) == 8000
-    assert np.abs(load_samples(tone, 0.25, 0.75)).max() < 0.01
-    assert np.abs(load_samples(tone, 1.25, 1.75)).max() > 0.05
-
-
-def test_streamed_samples_equal_the_whole_file(tone):
-    from utils.media import load_samples, stream_samples
+def test_streamed_samples_cover_the_whole_file(tone):
+    from utils.media import stream_samples
 
     chunks = list(stream_samples(tone, chunk_seconds=0.3))
+    samples = np.concatenate(chunks)
     assert max(len(c) for c in chunks) == 4800
-    assert np.array_equal(np.concatenate(chunks), load_samples(tone, 0, 2))
+    assert len(samples) == 2 * 16000
+    assert np.abs(samples[:15000]).max() < 0.01 and np.abs(samples[17000:]).max() > 0.05
+
+
+def test_audio_clip_is_a_small_mp3_of_the_time_range(tone, tmp_path):
+    from utils.media import encode_audio_clip, stream_samples
+
+    clip = tmp_path / "clip.mp3"
+    clip.write_bytes(encode_audio_clip(tone, 1.0, 1.5))
+    samples = np.concatenate(list(stream_samples(clip)))
+    assert clip.stat().st_size < 10_000
+    assert len(samples) / 16000 == pytest.approx(0.5, abs=0.1)
+    assert np.abs(samples).max() > 0.05
 
 
 def test_unreadable_media_is_an_error(tmp_path):

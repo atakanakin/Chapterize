@@ -1,3 +1,4 @@
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import Optional, Union, List
 from model.short import Short
@@ -5,9 +6,10 @@ from model.transcript import TranscriptionMode
 from model.chapter import Chapter
 from service.transcribe_audio import transcribe_audio
 from service.chapterize_transcript import chapterize_transcript
-from service.diarize_speakers import diarize_speakers
 from service.generate_subtitle import generate_subtitle
+from service.identify_speakers import identify_speakers
 from domain.paths import Paths
+from utils.transcript_format import Turn
 from utils.load_chapters import load_chapters
 
 
@@ -81,6 +83,22 @@ class Audio:
 
         return
 
+    def _find_speakers(
+        self, chapter: Chapter, max_speakers: Optional[int]
+    ) -> List[Turn]:
+        try:
+            return identify_speakers(
+                self.path,
+                self._sentence_json_path,
+                chapter.start,
+                chapter.end,
+                max_speakers,
+            )
+        except Exception as error:
+            # Only the subtitle colors depend on this, so the short is still made.
+            print(f"Warning: '{chapter.title}' gets one subtitle color: {error}")
+            return []
+
     def generate_subtitles(
         self, write_titles: bool = True, max_speakers: Optional[int] = None
     ):
@@ -91,15 +109,18 @@ class Audio:
         if not self.chapters:
             raise RuntimeError("Chapters not found. Call chapterize() first.")
 
+        print(f"-> Finding the speakers of {len(self.chapters)} clips...")
+        with ThreadPoolExecutor(max_workers=4) as pool:
+            clip_turns = list(
+                pool.map(lambda ch: self._find_speakers(ch, max_speakers), self.chapters)
+            )
+
         shorts = []
-        for i, ch in enumerate(self.chapters, start=1):
+        for i, (ch, turns) in enumerate(zip(self.chapters, clip_turns), start=1):
             subtitle_path = Paths.get_subtitle_dir() / f"{self.path.stem}_{i}.ass"
             title_path = Paths.get_short_output_dir() / f"{self.path.stem}_{i}.txt"
             if write_titles:
                 title_path.write_text(ch.title.strip(), encoding="utf-8")
-            # Only the chosen clips need speakers: this is the slowest speech step.
-            print(f"-> Finding speakers {i}/{len(self.chapters)}...")
-            turns = diarize_speakers(self.path, ch.start, ch.end, max_speakers)
             generate_subtitle(
                 word_transcript_path=self._word_json_path,
                 output_path=subtitle_path,

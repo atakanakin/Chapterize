@@ -47,13 +47,13 @@ def test_short_is_vertical_with_audio_and_exact_length(source, tmp_path):
     assert duration == pytest.approx(1.0, abs=0.07)
 
 
-def test_light_short_is_smaller(source, tmp_path):
+def test_light_short_has_the_same_size(source, tmp_path):
     from domain.video import Video
     from utils.media import probe
 
     video = Video(source[0], light=True)
     out = video.render_short(source[1], 0, 1, tmp_path / "o.mp4")
-    assert probe(out)[:2] == (720, 1280)
+    assert probe(out)[:2] == (1080, 1920)
 
 
 def test_short_starts_at_the_requested_frame_not_the_keyframe(source, tmp_path):
@@ -85,8 +85,8 @@ def test_subtitle_is_burned_in(source, tmp_path):
 
     out = Video(source[0]).render_short(source[1], 0, 1, tmp_path / "o.mp4", subtitle)
     pixel(out, 0.5, (0, 0))
-    middle = Image.open(out.with_suffix(".png")).convert("RGB").crop((200, 860, 880, 1060))
-    assert middle.getchannel("R").getextrema()[1] > 170
+    area = Image.open(out.with_suffix(".png")).convert("RGB").crop((200, 1340, 880, 1540))
+    assert area.getchannel("R").getextrema()[1] > 170
 
 
 def test_clip_without_words_renders_without_subtitles(source, tmp_path):
@@ -95,3 +95,25 @@ def test_clip_without_words_renders_without_subtitles(source, tmp_path):
     missing = tmp_path / "missing.ass"
     out = Video(source[0]).render_short(source[1], 0, 1, tmp_path / "o.mp4", missing)
     assert pixel(out, 0.5, (540, 960)) == BLUE
+
+
+def test_subtitle_sits_halfway_between_the_center_and_the_bottom(source, tmp_path):
+    from domain.video import Video
+    from service.generate_subtitle import generate_subtitle
+
+    words = tmp_path / "w.json"
+    word = {"text": "HHHH", "start": 0.0, "end": 1.0}
+    words.write_text(json.dumps({"language": "en", "words": [word]}))
+    generate_subtitle(words, tmp_path / "s.ass", 0.0, 1.0)
+    out = Video(source[0]).render_short(
+        source[1], 0, 1, tmp_path / "o.mp4", tmp_path / "s.ass"
+    )
+
+    frame = tmp_path / "f.png"
+    cmd = [*FFMPEG, "-ss", "0.5", "-i", out, "-frames:v", "1", frame]
+    subprocess.run(cmd, check=True)
+    # The source is blue here, so only the white text has a strong red channel.
+    _, top, _, bottom = Image.open(frame).convert("RGB").getchannel("R").point(
+        lambda red: 255 if red > 150 else 0
+    ).getbbox()
+    assert (top + bottom) / 2 == pytest.approx(1440, abs=30)

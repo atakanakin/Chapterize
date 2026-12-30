@@ -9,8 +9,10 @@ PRIORITY_PALETTE = [
     "&H2032C9FF",  # Rank 2: GOLD / AMBER (Primary Emphasis - High Visibility)
     "&H206060FF",  # Rank 3: PASTEL RED / SALMON (Secondary Emphasis - Warm Tone)
     "&H20FFC080",  # Rank 4: SKY BLUE (Tertiary Emphasis - Cool Tone Contrast)
+    "&H2080F080",  # Rank 5: LIGHT GREEN (Street interviews have many speakers)
+    "&H20F090D0",  # Rank 6: LAVENDER
 ]
-DEFAULT_COLOR = "&H20FFFFFF"  # Rank 5+: White (Fallback)
+DEFAULT_COLOR = "&H20FFFFFF"  # Rank 7+: White (Fallback)
 
 
 def get_speaker_color_map(words: List[dict]) -> Tuple[List[str], Dict[str, str]]:

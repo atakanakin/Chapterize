@@ -36,8 +36,7 @@ def run_pipeline(
         shorts = audio.run_all(language=language, max_speakers=max_speakers)
 
         if not local_file:
-            quality = VideoQuality.P720 if light else VideoQuality.P1080
-            video_file_path = download_video(source, quality=quality)
+            video_file_path = download_video(source, quality=VideoQuality.P1080)
         video = Video(video_file_path, light=light)
         video.find_streamer()
 

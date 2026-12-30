@@ -1,10 +1,12 @@
 """Runs the real google-genai client against a local stand-in for the Gemini API."""
 
 import json
+import subprocess
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from threading import Thread
 
 import pytest
+from imageio_ffmpeg import get_ffmpeg_exe
 from PIL import Image
 
 from domain.paths import Paths
@@ -202,3 +204,55 @@ def test_no_good_clip_is_reported_clearly(gemini, transcript, monkeypatch):
 
     with pytest.raises(RuntimeError, match="ENGAGEMENT_THRESHOLD"):
         audio.chapterize()
+
+
+@pytest.fixture
+def speech(tmp_path):
+    path = tmp_path / "video.wav"
+    source = ["-f", "lavfi", "-i", "sine=duration=60"]
+    subprocess.run([get_ffmpeg_exe(), "-v", "error", *source, path], check=True)
+    return path
+
+
+def label(*speakers):
+    lines = [{"line": i, "speaker": s} for i, s in enumerate(speakers)]
+    return {"lines": lines}
+
+
+def test_speakers_are_found_for_the_lines_of_the_clip(
+    gemini, transcript, speech, monkeypatch
+):
+    from service import identify_speakers as service
+
+    monkeypatch.setattr(service, "GEMINI_VISION_MODELS", ["v"])
+    gemini.replies["v"] = label(0, 1, 0)
+
+    turns = service.identify_speakers(speech, transcript, 20.0, 49.5, max_speakers=2)
+
+    assert turns == [(20.0, 29.5, 0), (30.0, 39.5, 1), (40.0, 49.5, 0)]
+    audio, text = gemini.requests[0]["input"][0]["content"]
+    assert audio["mime_type"] == "audio/mp3"
+    assert "1 [10.0-19.5] cümle 3" in text["text"]
+    assert "at most 2" in text["text"]
+
+
+def test_shorts_still_get_subtitles_when_speakers_are_unavailable(
+    gemini, transcript, speech, monkeypatch, capsys
+):
+    from domain.audio import Audio
+    from model.chapter import Chapter
+    from service import identify_speakers as service
+
+    monkeypatch.setattr(service, "GEMINI_VISION_MODELS", ["v"])
+    gemini.replies["v"] = 429
+    words = transcript.with_name("video.word.json")
+    word = {"text": "cümle", "start": 21.0, "end": 22.0}
+    words.write_text(json.dumps({"language": "tr", "words": [word]}))
+    audio = Audio(speech)
+    audio._sentence_json_path, audio._word_json_path = transcript, words
+    audio.chapters = [Chapter("a", 20.0, 49.5, 0.9)]
+
+    audio.generate_subtitles()
+
+    assert "CÜMLE" in audio.shorts[0].subtitle_path.read_text(encoding="utf-8")
+    assert "429" in capsys.readouterr().out

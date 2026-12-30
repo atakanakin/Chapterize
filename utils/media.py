@@ -21,24 +21,24 @@ def probe(path: Path) -> Tuple[int, int, float]:
     return (*info["size"], info["duration"])
 
 
-def _decode_command(path: Path, clip: List[str]) -> List[str]:
+def _decode_command(path: Path) -> List[str]:
     """Decodes any audio to the 16 kHz mono float samples the speech models expect."""
-    cmd = [FFMPEG, "-v", "error", "-nostdin", *clip, "-i", str(path), "-map", "0:a:0"]
+    cmd = [FFMPEG, "-v", "error", "-nostdin", "-i", str(path), "-map", "0:a:0"]
     return [*cmd, "-ac", "1", "-ar", str(SAMPLE_RATE), "-f", "f32le", "-"]
 
 
-def load_samples(path: Path, start: float, end: float) -> np.ndarray:
-    clip = ["-ss", str(start), "-t", str(end - start)]
-    result = subprocess.run(
-        _decode_command(path, clip), stdout=subprocess.PIPE, check=True
-    )
-    return np.frombuffer(result.stdout, dtype=np.float32)
+def encode_audio_clip(path: Path, start: float, end: float) -> bytes:
+    """Returns a time range as a small mono MP3."""
+    cmd = [FFMPEG, "-v", "error", "-nostdin", "-ss", str(start), "-t", str(end - start)]
+    cmd += ["-i", str(path), "-map", "0:a:0", "-ac", "1", "-ar", str(SAMPLE_RATE)]
+    cmd += ["-b:a", "64k", "-f", "mp3", "-"]
+    return subprocess.run(cmd, stdout=subprocess.PIPE, check=True).stdout
 
 
 def stream_samples(path: Path, chunk_seconds: float = 10) -> Iterator[np.ndarray]:
     """Yields the audio piece by piece, so long recordings do not fill the memory."""
     size = int(chunk_seconds * SAMPLE_RATE) * 4
-    with subprocess.Popen(_decode_command(path, []), stdout=subprocess.PIPE) as process:
+    with subprocess.Popen(_decode_command(path), stdout=subprocess.PIPE) as process:
         while chunk := process.stdout.read(size):
             yield np.frombuffer(chunk, dtype=np.float32)
     if process.returncode != 0:
