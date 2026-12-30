@@ -32,14 +32,13 @@ def extend_short_words(words: List[Dict], min_duration: float) -> List[Dict]:
 
 
 def build_sentences(words: List[Dict]) -> List[Dict]:
-    """Groups words into sentences by punctuation, speaker changes and pauses."""
+    """Groups words into sentences by punctuation and pauses."""
     groups: List[List[Dict]] = []
     for word in words:
         previous = groups[-1][-1] if groups else None
         if (
             previous is None
             or previous["text"].endswith(SENTENCE_ENDINGS)
-            or previous["speaker"] != word["speaker"]
             or word["start"] - previous["end"] > MAX_PAUSE
         ):
             groups.append([])
@@ -50,7 +49,6 @@ def build_sentences(words: List[Dict]) -> List[Dict]:
             "start": group[0]["start"],
             "end": group[-1]["end"],
             "text": " ".join(w["text"] for w in group),
-            "speaker": group[0]["speaker"],
         }
         for group in groups
     ]

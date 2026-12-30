@@ -6,15 +6,13 @@ import os
 import platform
 from functools import cache
 from pathlib import Path
-from typing import Dict, List
+from typing import Dict, Iterable, List
 
 import numpy as np
 
-from utils.load_samples import SAMPLE_RATE
 from utils.model_store import get_asr_models
 
 NATIVE_DIR = Path(__file__).resolve().parent.parent / "native"
-CHUNK = SAMPLE_RATE * 10
 ERROR_SIZE = 512
 FLOATS = ctypes.POINTER(ctypes.c_float)
 
@@ -45,8 +43,12 @@ def _library() -> ctypes.CDLL:
     return lib
 
 
-def recognize_speech(samples: np.ndarray, language: str) -> List[Dict]:
-    """Returns the spoken words as {"text", "start", "end"}, with times in seconds."""
+def recognize_speech(chunks: Iterable[np.ndarray], language: str) -> List[Dict]:
+    """
+    Returns the spoken words as {"text", "start", "end"}, with times in seconds.
+
+    chunks: consecutive pieces of 16 kHz mono audio.
+    """
     lib = _library()
     asr_path, vad_path = get_asr_models(language)
     error = ctypes.create_string_buffer(ERROR_SIZE)
@@ -62,14 +64,16 @@ def recognize_speech(samples: np.ndarray, language: str) -> List[Dict]:
         if not file:
             raise RuntimeError(f"TinyASR could not start: {error.value.decode()}")
         try:
-            return _run(lib, file, samples)
+            return _run(lib, file, chunks)
         finally:
             lib.tinyasr_file_free(file)
     finally:
         lib.tinyasr_free(models)
 
 
-def _run(lib: ctypes.CDLL, file: int, samples: np.ndarray) -> List[Dict]:
+def _run(
+    lib: ctypes.CDLL, file: int, chunks: Iterable[np.ndarray]
+) -> List[Dict]:
     words: List[Dict] = []
 
     def drain() -> None:
@@ -78,8 +82,7 @@ def _run(lib: ctypes.CDLL, file: int, samples: np.ndarray) -> List[Dict]:
                 if text := word["text"].strip():
                     words.append({"text": text, "start": word["start"], "end": word["end"]})
 
-    for offset in range(0, len(samples), CHUNK):
-        chunk = np.ascontiguousarray(samples[offset : offset + CHUNK], dtype=np.float32)
+    for chunk in chunks:
         lib.tinyasr_file_push(file, chunk.ctypes.data_as(FLOATS), len(chunk))
         drain()
     lib.tinyasr_file_finish(file)

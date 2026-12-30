@@ -1,27 +1,10 @@
 import subprocess
 import random
-import json
 from pathlib import Path
 from typing import List
 
 from domain.paths import Paths
-
-
-def get_video_duration(video_path: Path) -> float:
-    """Helper to get exact video duration in seconds."""
-    cmd = [
-        "ffprobe",
-        "-v",
-        "error",
-        "-show_entries",
-        "format=duration",
-        "-of",
-        "json",
-        str(video_path),
-    ]
-    result = subprocess.run(cmd, capture_output=True, text=True, check=True)
-    info = json.loads(result.stdout)
-    return float(info["format"]["duration"])
+from utils.media import FFMPEG, probe
 
 
 def extract_frames(video_path: Path, frame_count: int = 1) -> List[Path]:
@@ -41,7 +24,7 @@ def extract_frames(video_path: Path, frame_count: int = 1) -> List[Path]:
     video_name = video_path.stem
     output_dir = Paths.get_frame_dir()
 
-    duration = get_video_duration(video_path)
+    duration = probe(video_path)[2]
 
     # Define Safe Zone (Avoid first 20% and last 20%)
     safe_start = duration * 0.2
@@ -61,7 +44,7 @@ def extract_frames(video_path: Path, frame_count: int = 1) -> List[Path]:
 
         # Extract Frame using FFmpeg
         cmd = [
-            "ffmpeg",
+            FFMPEG,
             "-y",
             "-ss",
             str(random_time),

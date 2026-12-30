@@ -2,9 +2,10 @@ import json
 import subprocess
 
 import pytest
+from imageio_ffmpeg import get_ffmpeg_exe
 from PIL import Image
 
-FFMPEG = ["ffmpeg", "-v", "error", "-y"]
+FFMPEG = [get_ffmpeg_exe(), "-v", "error", "-y"]
 
 
 @pytest.fixture
@@ -35,14 +36,24 @@ BLUE, WHITE, RED = ("low", "low", "high"), ("high",) * 3, ("high", "low", "low")
 
 def test_short_is_vertical_with_audio_and_exact_length(source, tmp_path):
     from domain.video import Video
+    from utils.media import probe
 
     out = Video(source[0]).render_short(source[1], 0.5, 1.5, tmp_path / "o.mp4")
 
-    cmd = ["ffprobe", "-v", "error", "-show_entries", "stream=codec_name,width,height:format=duration"]
-    info = json.loads(subprocess.check_output([*cmd, "-of", "json", out]))
-    assert [s["codec_name"] for s in info["streams"]] == ["h264", "aac"]
-    assert (info["streams"][0]["width"], info["streams"][0]["height"]) == (1080, 1920)
-    assert float(info["format"]["duration"]) == pytest.approx(1.0, abs=0.07)
+    info = subprocess.run([get_ffmpeg_exe(), "-i", out], capture_output=True, text=True).stderr
+    assert "Video: h264" in info and "Audio: aac" in info
+    width, height, duration = probe(out)
+    assert (width, height) == (1080, 1920)
+    assert duration == pytest.approx(1.0, abs=0.07)
+
+
+def test_light_short_is_smaller(source, tmp_path):
+    from domain.video import Video
+    from utils.media import probe
+
+    video = Video(source[0], light=True)
+    out = video.render_short(source[1], 0, 1, tmp_path / "o.mp4")
+    assert probe(out)[:2] == (720, 1280)
 
 
 def test_short_starts_at_the_requested_frame_not_the_keyframe(source, tmp_path):

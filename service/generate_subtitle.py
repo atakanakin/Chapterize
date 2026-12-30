@@ -1,9 +1,11 @@
 from pathlib import Path
+from typing import List, Optional
 import json
 
 from model.subtitle_style import ASSStyle
 from utils.ass_format import seconds_to_ass_time, bool_to_ass
 from utils.speaker_color import get_speaker_color_map
+from utils.transcript_format import Turn, assign_speakers
 
 
 def generate_subtitle(
@@ -11,6 +13,7 @@ def generate_subtitle(
     output_path: Path,
     start: float,
     end: float,
+    turns: Optional[List[Turn]] = None,
     base_style: ASSStyle = ASSStyle(),
     fade_in_ms: int = 50,
     fade_out_ms: int = 50,
@@ -30,6 +33,9 @@ def generate_subtitle(
     if not clip_words:
         print(f"Warning: No words found for subtitle range {start}-{end}")
         return
+
+    if turns:
+        clip_words = assign_speakers(clip_words, turns)
 
     ranked_speakers, speaker_colors = get_speaker_color_map(clip_words)
 

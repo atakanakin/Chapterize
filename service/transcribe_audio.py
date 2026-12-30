@@ -1,13 +1,11 @@
 import json
 from pathlib import Path
-from typing import Optional
 
 from domain.paths import Paths
 from model.transcript import TranscriptionMode
-from service.diarize_speakers import diarize_speakers
 from service.recognize_speech import recognize_speech
-from utils.load_samples import load_samples
-from utils.transcript_format import assign_speakers, build_sentences, extend_short_words
+from utils.media import stream_samples
+from utils.transcript_format import build_sentences, extend_short_words
 
 MIN_WORD_DURATION = 0.2
 
@@ -16,32 +14,21 @@ def transcribe_audio(
     audio_path: Path,
     mode: TranscriptionMode = TranscriptionMode.BOTH,
     language: str = "tr",
-    speaker_diarization: bool = True,
-    num_speakers: Optional[int] = None,
 ) -> list[Path]:
     """
-    Transcribes audio with TinyASR and labels the speakers with sherpa-onnx.
+    Transcribes audio with TinyASR.
 
     Args:
         audio_path: Path to the input audio file.
         mode: Output mode (SENTENCE, WORD, or BOTH).
         language: Language code of the speech, such as "tr" or "en".
-        speaker_diarization: If False, every word belongs to SPEAKER_00.
-        num_speakers: Number of speakers, or None to estimate it.
     """
     if not audio_path.exists():
         raise FileNotFoundError(audio_path)
 
-    samples = load_samples(audio_path)
-
     print("-> Transcribing...")
-    words = extend_short_words(recognize_speech(samples, language), MIN_WORD_DURATION)
-
-    turns = []
-    if speaker_diarization and words:
-        print("-> Diarizing (Finding Speakers)...")
-        turns = diarize_speakers(samples, num_speakers)
-    words = assign_speakers(words, turns)
+    words = recognize_speech(stream_samples(audio_path), language)
+    words = extend_short_words(words, MIN_WORD_DURATION)
 
     outputs = []
     if mode in (TranscriptionMode.SENTENCE, TranscriptionMode.BOTH):

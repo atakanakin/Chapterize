@@ -24,3 +24,4 @@ def test_this_machine_has_a_working_encoder():
     from utils.video_encoder import encoder_works, get_encoder
 
     assert encoder_works(*get_encoder())
+    assert encoder_works(*get_encoder(light=True))
