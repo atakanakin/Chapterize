@@ -1,13 +1,28 @@
-from pathlib import Path
 import json
-from google import genai
-from google.genai import types
+from dataclasses import asdict
+from pathlib import Path
+from typing import Dict, List
 
-from core.config import GEMINI_API_KEY, GEMINI_MODEL
-from core.gemini import resolve_model
+from pydantic import BaseModel, Field
+
+from core.config import GEMINI_MODELS
 from domain.paths import Paths
 from model.chapter import Chapter
-from utils.llm_helper import extract_json, load_system_prompt
+from utils.llm_helper import ask_gemini
+
+PROMPT = Path("prompt/chapterize_system.md")
+MAX_DURATION = 180  # YouTube does not accept longer Shorts
+
+
+class Clip(BaseModel):
+    first_line: int = Field(description="Number of the clip's first transcript line")
+    last_line: int = Field(description="Number of the clip's last line, included")
+    title: str = Field(description="Caption in the language of the transcript")
+    engagement_score: float = Field(ge=0, le=1)
+
+
+class ClipSelection(BaseModel):
+    clips: List[Clip]
 
 
 def load_transcript(path: Path) -> dict:
@@ -17,78 +32,54 @@ def load_transcript(path: Path) -> dict:
         return json.load(f)
 
 
-def write_chapters(
-    transcript_path: Path,
-    chapters_payload: dict,
-) -> Path:
+def write_chapters(transcript_path: Path, chapters: List[Chapter]) -> Path:
     """
     Writes chapter JSON to data/chapters using transcript base name.
     """
-    chapter_dir = Paths.get_chapter_dir()
-    chapter_file_name = f"{transcript_path.stem.split(".")[0]}.json"
-    output_path = chapter_dir / chapter_file_name
+    output_path = Paths.get_chapter_dir() / f"{transcript_path.stem.split('.')[0]}.json"
     with open(output_path, "w", encoding="utf-8") as f:
-        json.dump(chapters_payload, f, ensure_ascii=False, indent=2)
+        payload = {"chapters": [asdict(ch) for ch in chapters]}
+        json.dump(payload, f, ensure_ascii=False, indent=2)
 
     return output_path
 
 
-def chapterize_transcript(
-    transcript_path: Path,
-) -> Path:
+def format_transcript(transcript: dict) -> str:
+    """One numbered line per segment, which takes far fewer tokens than JSON."""
+    lines = "\n".join(
+        f"{i} [{s['start']:.1f}-{s['end']:.1f}] {s['text']}"
+        for i, s in enumerate(transcript["segments"])
+    )
+    return (
+        f'<transcript language="{transcript["language"]}">\n{lines}\n</transcript>\n\n'
+        "Based on the transcript above, select the clips."
+    )
+
+
+def to_chapters(clips: List[Clip], segments: List[Dict]) -> List[Chapter]:
+    """Drops unusable clips and the weaker of two overlapping ones."""
+    chosen: List[Chapter] = []
+    for clip in sorted(clips, key=lambda c: c.engagement_score, reverse=True):
+        if not 0 <= clip.first_line <= clip.last_line < len(segments):
+            continue
+        start = float(segments[clip.first_line]["start"])
+        end = float(segments[clip.last_line]["end"])
+        overlaps = any(start < ch.end and ch.start < end for ch in chosen)
+        if end - start <= MAX_DURATION and not overlaps:
+            chosen.append(Chapter(clip.title, start, end, clip.engagement_score))
+    return sorted(chosen, key=lambda ch: ch.start)
+
+
+def chapterize_transcript(transcript_path: Path) -> Path:
     """
-    Runs Gemini chapterization and writes chapters JSON to disk.
+    Lets Gemini pick the clips and writes them to disk.
 
     Returns:
         Path: written chapter file path
     """
-    if not GEMINI_API_KEY:
-        raise RuntimeError("GEMINI_API_KEY is not set")
-
-    client = genai.Client(api_key=GEMINI_API_KEY)
-    model = resolve_model(GEMINI_MODEL)
-
-    system_prompt = load_system_prompt(Path("prompt/chapterize_system.md"))
     transcript = load_transcript(transcript_path)
-
-    response = client.models.generate_content(
-        model=model.value,
-        contents=[
-            system_prompt,
-            json.dumps(transcript, ensure_ascii=False),
-        ],
-        config=types.GenerateContentConfig(
-            temperature=0.4,
-        ),
+    selection = ask_gemini(
+        GEMINI_MODELS, PROMPT, format_transcript(transcript), ClipSelection
     )
-
-    data = extract_json(response.text)
-
-    chapters = [
-        Chapter(
-            title=c["title"],
-            start=float(c["start"]),
-            end=float(c["end"]),
-            engagement_score=float(c["engagement_score"]),
-        )
-        for c in data["chapters"]
-    ]
-
-    payload = {
-        "chapters": [
-            {
-                "title": ch.title,
-                "start": ch.start,
-                "end": ch.end,
-                "engagement_score": ch.engagement_score,
-            }
-            for ch in chapters
-        ]
-    }
-
-    output_path = write_chapters(
-        transcript_path=transcript_path,
-        chapters_payload=payload,
-    )
-
-    return output_path
+    chapters = to_chapters(selection.clips, transcript["segments"])
+    return write_chapters(transcript_path, chapters)

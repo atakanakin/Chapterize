@@ -45,10 +45,9 @@ class Video:
 
     def find_streamer(self) -> None:
         """Detects the streamer's bounding box, if any, using the Gemini model."""
-        frames = extract_frames(video_path=self.path, frame_count=2)
-        streamer_detection = detect_streamer(frames)
-        print(f"Streamer Detection: {streamer_detection}")
-        self.streamer_bbox = streamer_detection.bounding_box
+        frames = extract_frames(video_path=self.path, frame_count=3)
+        self.streamer_bbox = detect_streamer(frames)
+        print(f"Facecam: {self.streamer_bbox or 'none'}")
 
     def _layout(self) -> str:
         """Split screen (streamer top, content bottom), or a center crop without one."""

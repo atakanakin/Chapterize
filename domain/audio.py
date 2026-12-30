@@ -73,6 +73,11 @@ class Audio:
             chapter_path=self._chapters_json_path,
             filter_low_engagement=filter_low_engagement,
         )
+        if not self.chapters:
+            raise RuntimeError(
+                "No clip in this video scored high enough. "
+                f"Lower ENGAGEMENT_THRESHOLD or see {self._chapters_json_path}."
+            )
 
         return
 

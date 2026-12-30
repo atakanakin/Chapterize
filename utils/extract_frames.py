@@ -1,5 +1,4 @@
 import subprocess
-import random
 from pathlib import Path
 from typing import List
 
@@ -9,14 +8,14 @@ from utils.media import FFMPEG, probe
 
 def extract_frames(video_path: Path, frame_count: int = 1) -> List[Path]:
     """
-    Extracts random frames from the middle 60% of the video.
+    Extracts evenly spaced frames from the middle 60% of the video.
 
     Args:
         video_path: Source video file.
         frame_count: Number of frames to extract (default 1).
 
     Returns:
-        List[Path]: List of paths to the saved PNG images.
+        List[Path]: List of paths to the saved JPEG images.
     """
     if not video_path.exists():
         raise FileNotFoundError(f"Video not found: {video_path}")
@@ -38,8 +37,9 @@ def extract_frames(video_path: Path, frame_count: int = 1) -> List[Path]:
     extracted_paths = []
 
     for i in range(frame_count):
-        random_time = random.uniform(safe_start, safe_end)
-        output_filename = f"{video_name}_{i+1}.png"
+        position = (i + 0.5) / frame_count
+        time = safe_start + position * (safe_end - safe_start)
+        output_filename = f"{video_name}_{i+1}.jpg"
         output_path = output_dir / output_filename
 
         # Extract Frame using FFmpeg
@@ -47,7 +47,7 @@ def extract_frames(video_path: Path, frame_count: int = 1) -> List[Path]:
             FFMPEG,
             "-y",
             "-ss",
-            str(random_time),
+            str(time),
             "-i",
             str(video_path),
             "-vframes",

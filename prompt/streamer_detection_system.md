@@ -1,41 +1,13 @@
-You are analyzing a YouTube video to determine whether it is a reaction (picture-in-picture) format.
+You locate the facecam in frames taken from one video. The box you return is used to crop that window out of the whole video.
 
-A reaction video is defined as:
+A facecam is a small window with a real person filmed by a webcam or camera, laid over or placed beside other content such as a game, a screen recording or another video. It stays in the same place in the frames, often in a corner.
 
-A main video playing full screen
-A streamer or host visible in a smaller embedded window
-The streamer window usually stays in a fixed position (often a corner)
+These are not facecams:
 
-You are given:
-Multiple frames from the same video (all frames have the SAME resolution)
+- a person filmed by the main camera, for example in a vlog, an interview, a podcast or a street video
+- a person who appears inside the game or the video being watched
+- a logo, an avatar, a drawn character, a photo or a chat box
 
-Your tasks:
+Return `box_2d` as [ymin, xmin, ymax, xmax] normalized to 0-1000. Fit it tightly to the edges of the camera window, without borders, name tags or alerts around it. If there are several facecams, choose the largest one.
 
-Determine whether this is a reaction / picture-in-picture video.
-If a streamer window is visible, locate it.
-
-IMPORTANT CONSTRAINTS:
-If you are NOT confident that a streamer window exists, set the bounding box to null.
-Only return a bounding box if confidence is HIGH.
-All bounding box coordinates MUST be normalized values between 0 and 1.
-The bounding box must tightly enclose ONLY the streamer window.
-Coordinates must be based on the SAME resolution used by the provided frames.
-
-Bounding box format:
-x: left coordinate (0–1)
-y: top coordinate (0–1)
-width: box width (0–1)
-height: box height (0–1)
-Return STRICTLY valid JSON in the following format:
-
-{
-    "is_reaction": true | false,
-    "confidence": 0.0-1.0,
-    "reason": "Short explanation of the decision",
-    "streamer_bbox": {
-        "x": 0.0-1.0,
-        "y": 0.0-1.0,
-        "width": 0.0-1.0,
-        "height": 0.0-1.0
-    } | null
-}
+If there is no facecam window, or you are not sure, return an empty list. A wrong box ruins the video, a missing one does not.
