@@ -53,3 +53,36 @@ def test_short_word_stays_visible_without_covering_the_next():
 
     words = [word("bir", 2.68, 2.72), word("o", 3.0, 3.04), word("an", 3.1, 3.6)]
     assert [w["end"] for w in extend_short_words(words, 0.2)] == [2.88, 3.1, 3.6]
+
+
+def groups(words):
+    from utils.transcript_format import group_words
+
+    return [" ".join(w["text"] for w in group) for group in group_words(words)]
+
+
+def spoken(text):
+    return [word(t, i * 0.3, i * 0.3 + 0.3) for i, t in enumerate(text.split())]
+
+
+def test_groups_are_even_and_have_at_most_four_words():
+    assert groups(spoken("a b c d")) == ["a b c d"]
+    assert groups(spoken("a b c d e")) == ["a b c", "d e"]
+    assert groups(spoken("a b c d e f g h i")) == ["a b c", "d e f", "g h i"]
+
+
+def test_group_ends_with_the_sentence():
+    assert groups(spoken("a b. c d e")) == ["a b.", "c d e"]
+
+
+def test_group_ends_at_a_pause_or_another_speaker():
+    pause = [word("a", 0, 1), word("b", 2, 3)]
+    assert groups(pause) == ["a", "b"]
+    speakers = [word("a", 0, 1, "SPEAKER_00"), word("b", 1, 2, "SPEAKER_01")]
+    assert groups(speakers) == ["a", "b"]
+
+
+def test_long_words_are_split_to_fit_two_lines():
+    long = "değerlendirebilirsiniz"
+    assert groups(spoken(f"{long} {long} {long} {long}")) == [f"{long} {long}"] * 2
+

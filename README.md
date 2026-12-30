@@ -17,6 +17,7 @@ The pipeline performs the following steps:
     - If no streamer is detected: Applies a standard **Center Crop**.
 - **Dynamic Subtitles:**
   - Burns ASS subtitles into the video.
+  - Shows up to four words at a time, on at most two lines, with the spoken word slightly brighter.
   - Applies **Contextual Coloring** to speakers based on talk-time rank (e.g., Main Speaker = White, Secondary = Gold).
 - **Production:** Outputs final short videos ready for publishing.
 

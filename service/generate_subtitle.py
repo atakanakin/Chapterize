@@ -3,9 +3,9 @@ from typing import List, Optional
 import json
 
 from model.subtitle_style import ASSStyle
-from utils.ass_format import seconds_to_ass_time, bool_to_ass
+from utils.ass_format import bool_to_ass, dim_color, seconds_to_ass_time
 from utils.speaker_color import get_speaker_color_map
-from utils.transcript_format import Turn, assign_speakers
+from utils.transcript_format import Turn, assign_speakers, group_words
 
 
 def generate_subtitle(
@@ -21,6 +21,7 @@ def generate_subtitle(
 ):
     """
     Generates an .ass subtitle file for a specific time range using speaker-aware coloring.
+    A few words are shown together, with the spoken one slightly brighter.
     """
     if not word_transcript_path.exists():
         raise FileNotFoundError(word_transcript_path)
@@ -64,7 +65,7 @@ def generate_subtitle(
 
         lines.append(
             f"Style: {spk},{base_style.font_name},{base_style.font_size},"
-            f"{color},&H000000FF,{base_style.outline_color},{base_style.back_color},"
+            f"{dim_color(color, base_style.waiting_brightness)},&H000000FF,{base_style.outline_color},{base_style.back_color},"
             f"{bool_to_ass(base_style.bold)},{bool_to_ass(base_style.italic)},0,0,"
             f"100,100,0,0,1,{base_style.outline},{base_style.shadow},"
             f"{base_style.alignment},{base_style.margin_l},{base_style.margin_r},{base_style.margin_v},1"
@@ -78,27 +79,31 @@ def generate_subtitle(
         "Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text"
     )
 
-    for w in clip_words:
-        # Calculate relative timestamps for the clip
-        start_ts = seconds_to_ass_time(w["start"] - start)
-        end_ts = seconds_to_ass_time(w["end"] - start)
+    def display_text(word: dict) -> str:
+        text = word["text"].strip()
+        if not is_upper_case:
+            return text
+        if data.get("language") in ("tr", "az"):
+            text = text.replace("i", "İ")
+        return text.upper()
 
-        speaker_id = w.get("speaker", "SPEAKER_00")
+    for group in group_words(clip_words):
+        speaker_id = group[0].get("speaker", "SPEAKER_00")
+        texts = [display_text(w) for w in group]
+        highlight = f"{{\\1c&H{speaker_colors[speaker_id][4:]}&}}"
 
-        text_content = w["text"].strip()
-        if is_upper_case:
-            if data.get("language") in ("tr", "az"):
-                text_content = text_content.replace("i", "İ")
-            text_content = text_content.upper()
-
-        # Apply fading effect
-        text = f"{{\\fad({fade_in_ms},{fade_out_ms})}}{text_content}"
-
-        # Use speaker_id as the Style name to apply the correct color automatically
-        lines.append(
-            f"Dialogue: 0,{start_ts},{end_ts},{speaker_id},,"
-            f"{base_style.margin_l},{base_style.margin_r},{base_style.margin_v},,"
-            f"{text}"
-        )
+        for i, word in enumerate(group):
+            # The group stays on screen until its last word ends.
+            is_last = i == len(group) - 1
+            event_end = word["end"] if is_last else group[i + 1]["start"]
+            fade_in, fade_out = fade_in_ms * (i == 0), fade_out_ms * is_last
+            line = [*texts[:i], f"{highlight}{texts[i]}{{\\r}}", *texts[i + 1 :]]
+            # The speaker id is also the style name, which sets the color.
+            lines.append(
+                f"Dialogue: 0,{seconds_to_ass_time(word['start'] - start)},"
+                f"{seconds_to_ass_time(event_end - start)},{speaker_id},,"
+                f"{base_style.margin_l},{base_style.margin_r},{base_style.margin_v},,"
+                f"{{\\fad({fade_in},{fade_out})}}{' '.join(line)}"
+            )
 
     output_path.write_text("\n".join(lines), encoding="utf-8")
