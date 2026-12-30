@@ -81,6 +81,8 @@ def generate_subtitle(
 
         text_content = w["text"].strip()
         if is_upper_case:
+            if data.get("language") in ("tr", "az"):
+                text_content = text_content.replace("i", "İ")
             text_content = text_content.upper()
 
         # Apply fading effect
