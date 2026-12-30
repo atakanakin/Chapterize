@@ -128,4 +128,5 @@ Intermediate files are stored in `data/` subdirectories and cleaned up after pro
 ## Notes
 
 - **TinyASR library:** `native/` holds the compiled library (Apache-2.0, see `native/LICENSE-tinyasr`). Its commit is pinned in `scripts/build_tinyasr.sh` and must match the one in `utils/model_store.py`.
+- **Rendering:** Each short is cut, cropped and subtitled in a single encode. The encoder is picked per machine: VideoToolbox on Apple Silicon, NVENC on NVIDIA, otherwise `libx264`.
 - **Orchestration:** The entire pipeline logic lives in `run.py`.
