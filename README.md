@@ -31,11 +31,12 @@ The pipeline performs the following steps:
 ## Requirements
 
 - Python **3.12**
-- `ffmpeg` and `ffprobe`
 - `uv` ([https://docs.astral.sh/uv/](https://docs.astral.sh/uv/))
 - **Google Gemini API Key** (for summarization)
 - [Deno](https://deno.com) (`yt-dlp` needs it to download from YouTube)
-- An Apple Silicon Mac. On other platforms, build TinyASR first with `scripts/build_tinyasr.sh` (needs Rust).
+- An Apple Silicon Mac or x86-64 Linux. On other platforms, build TinyASR first with `scripts/build_tinyasr.sh` (needs Rust).
+
+ffmpeg does not have to be installed: a build with subtitle support comes with the dependencies.
 
 Required font:
 
@@ -83,7 +84,20 @@ uv run main.py --video "https://www.youtube.com/watch?v=VIDEO_ID"
 Options:
 
 - `--lang`: Language spoken in the video. Default: `tr`. Another language downloads its own 30-38 MB model.
-- `--speakers`: Number of speakers. It is estimated when omitted, but giving it makes the subtitle colors more reliable.
+- `--speakers`: Maximum number of speakers. It is estimated when omitted, but giving it makes the subtitle colors more reliable.
+- `--light`: Renders 720x1280 with less CPU, for small servers.
+
+`--video` also accepts a local video file.
+
+### Small servers
+
+With `--light`, the pipeline runs on a server with 1 GB of RAM and no swap. On an Oracle Cloud micro instance, a 3.5-minute video with two 13-second shorts took 90 seconds, not counting the download and the Gemini calls.
+
+YouTube often blocks data center addresses with "Sign in to confirm you're not a bot". In that case, download the video elsewhere and pass the file:
+
+```bash
+uv run main.py --video ~/video.mp4 --light
+```
 
 Run the tests with `uv run pytest`.
 
@@ -129,4 +143,5 @@ Intermediate files are stored in `data/` subdirectories and cleaned up after pro
 
 - **TinyASR library:** `native/` holds the compiled library (Apache-2.0, see `native/LICENSE-tinyasr`). Its commit is pinned in `scripts/build_tinyasr.sh` and must match the one in `utils/model_store.py`.
 - **Rendering:** Each short is cut, cropped and subtitled in a single encode. The encoder is picked per machine: VideoToolbox on Apple Silicon, NVENC on NVIDIA, otherwise `libx264`.
+- **Speakers:** Only the selected clips are analyzed for speakers, not the whole video.
 - **Orchestration:** The entire pipeline logic lives in `run.py`.

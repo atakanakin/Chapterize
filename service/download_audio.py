@@ -8,31 +8,22 @@ def download_audio(
     quiet: bool = False,
 ) -> Path:
     """
-    Downloads audio from a YouTube video as MP3.
+    Downloads audio from a YouTube video, in its original format.
     """
     audio_dir = Paths.get_audio_dir()
 
     ydl_opts = {
         "format": "bestaudio/best",
         "outtmpl": str(audio_dir / "%(id)s.%(ext)s"),
-        "postprocessors": [
-            {
-                "key": "FFmpegExtractAudio",
-                "preferredcodec": "mp3",
-                "preferredquality": "192",
-            }
-        ],
         "quiet": quiet,
         "no_warnings": True,
     }
 
     with yt_dlp.YoutubeDL(ydl_opts) as ydl:
         info = ydl.extract_info(youtube_url, download=True)
-        video_id = info["id"]
+        audio_path = Path(ydl.prepare_filename(info))
 
-    mp3_path = audio_dir / f"{video_id}.mp3"
+    if not audio_path.exists():
+        raise RuntimeError("Audio download failed")
 
-    if not mp3_path.exists():
-        raise RuntimeError("MP3 download failed")
-
-    return mp3_path
+    return audio_path

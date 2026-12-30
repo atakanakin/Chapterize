@@ -1,4 +1,3 @@
-import json
 import subprocess
 from functools import cached_property
 from pathlib import Path
@@ -7,10 +6,12 @@ from typing import Optional, Tuple, Union
 from model.streamer import StreamerBBox
 from service.detect_streamer import detect_streamer
 from utils.extract_frames import extract_frames
+from utils.media import probe
 from utils.video_encoder import get_encoder
 
-WIDTH, HEIGHT = 1080, 1920
-STREAMER_HEIGHT = 720  # Top part of the split screen
+SHORT_SIZE = (1080, 1920)
+LIGHT_SHORT_SIZE = (720, 1280)
+STREAMER_SHARE = 6 / 16  # Top part of the split screen
 FONTS_DIR = "assets/fonts"
 
 Box = Tuple[float, float, float, float]  # x, y, width, height in pixels
@@ -27,19 +28,20 @@ def _crop_to_fill(box: Box, width: int, height: int) -> str:
 
 class Video:
     def __init__(
-        self, path: Union[str, Path], streamer_bbox: Optional[StreamerBBox] = None
+        self,
+        path: Union[str, Path],
+        streamer_bbox: Optional[StreamerBBox] = None,
+        light: bool = False,
     ):
+        """light: render smaller and faster, for machines with little CPU."""
         self.path = Path(path)
+        self.light = light
         self.streamer_bbox = streamer_bbox
 
     @cached_property
     def resolution(self) -> Tuple[int, int]:
         """Returns (width, height)."""
-        cmd = ["ffprobe", "-v", "error", "-select_streams", "v:0"]
-        cmd += ["-show_entries", "stream=width,height", "-of", "json", str(self.path)]
-        result = subprocess.run(cmd, capture_output=True, text=True, check=True)
-        stream = json.loads(result.stdout)["streams"][0]
-        return stream["width"], stream["height"]
+        return probe(self.path)[:2]
 
     def find_streamer(self) -> None:
         """Detects the streamer's bounding box, if any, using the Gemini model."""
@@ -50,11 +52,13 @@ class Video:
 
     def _layout(self) -> str:
         """Split screen (streamer top, content bottom), or a center crop without one."""
+        width, height = LIGHT_SHORT_SIZE if self.light else SHORT_SIZE
+        streamer_height = int(height * STREAMER_SHARE)
         source_w, source_h = self.resolution
         frame = (0, 0, source_w, source_h)
         bbox = self.streamer_bbox
         if bbox is None:
-            return f"[0:v]{_crop_to_fill(frame, WIDTH, HEIGHT)}"
+            return f"[0:v]{_crop_to_fill(frame, width, height)}"
 
         streamer = (
             bbox.x * source_w,
@@ -63,8 +67,8 @@ class Video:
             bbox.height * source_h,
         )
         return (
-            f"[0:v]{_crop_to_fill(streamer, WIDTH, STREAMER_HEIGHT)}[top];"
-            f"[0:v]{_crop_to_fill(frame, WIDTH, HEIGHT - STREAMER_HEIGHT)}[bottom];"
+            f"[0:v]{_crop_to_fill(streamer, width, streamer_height)}[top];"
+            f"[0:v]{_crop_to_fill(frame, width, height - streamer_height)}[bottom];"
             "[top][bottom]vstack=inputs=2"
         )
 
@@ -87,7 +91,7 @@ class Video:
             filters += f",ass='{subtitle_path}':fontsdir='{FONTS_DIR}'"
 
         clip = ["-ss", str(start_time), "-t", str(end_time - start_time)]
-        ffmpeg, encoder = get_encoder()
+        ffmpeg, encoder = get_encoder(self.light)
         cmd = [ffmpeg, "-v", "error", "-y"]
         cmd += [*clip, "-i", str(self.path), *clip, "-i", str(audio_path)]
         cmd += ["-filter_complex", f"{filters},format=yuv420p[v]"]

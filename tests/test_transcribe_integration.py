@@ -32,7 +32,7 @@ def test_turkish_audio_becomes_sentence_and_word_transcripts(tmp_path):
     old = Paths._root
     Paths.configure(tmp_path / "data")
     try:
-        sentence_path, word_path = transcribe_audio(audio, language="tr", num_speakers=1)
+        sentence_path, word_path = transcribe_audio(audio, language="tr")
     finally:
         Paths.configure(old)
 
@@ -43,4 +43,3 @@ def test_turkish_audio_becomes_sentence_and_word_transcripts(tmp_path):
     assert plain(" ".join(s["text"] for s in sentences["segments"])) == plain(TEXT)
     assert plain(" ".join(w["text"] for w in words)) == plain(TEXT)
     assert all(a["end"] <= b["start"] for a, b in zip(words, words[1:]))
-    assert {w["speaker"] for w in words} == {"SPEAKER_00"}

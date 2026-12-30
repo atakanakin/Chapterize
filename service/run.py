@@ -3,17 +3,23 @@ from typing import Optional
 from domain.paths import Paths
 from domain.audio import Audio
 from domain.video import Video
+from model.video_quality import VideoQuality
 from service.download_audio import download_audio
 from service.download_video import download_video
+from service.local_source import find_local_file, link_local_file
 from utils.cleanup import cleanup_data_dir, move_shorts_to_final
 
 
 def run_pipeline(
-    youtube_url: str, language: str = "tr", num_speakers: Optional[int] = None
+    source: str,
+    language: str = "tr",
+    max_speakers: Optional[int] = None,
+    light: bool = False,
 ) -> None:
     """
-    Full pipeline to create shorts from a YouTube video.
+    Full pipeline to create shorts from a YouTube URL or a local video file.
     """
+    local_file = find_local_file(source)
     cleanup_data_dir()
 
     lock_file = Paths.get_lock_file()
@@ -22,12 +28,17 @@ def run_pipeline(
     lock_file.touch()
 
     try:
-        audio_file_path = download_audio(youtube_url)
+        if local_file:
+            audio_file_path = video_file_path = link_local_file(local_file)
+        else:
+            audio_file_path = download_audio(source)
         audio = Audio(audio_file_path)
-        shorts = audio.run_all(language=language, num_speakers=num_speakers)
+        shorts = audio.run_all(language=language, max_speakers=max_speakers)
 
-        video_file_path = download_video(youtube_url)
-        video = Video(video_file_path)
+        if not local_file:
+            quality = VideoQuality.P720 if light else VideoQuality.P1080
+            video_file_path = download_video(source, quality=quality)
+        video = Video(video_file_path, light=light)
         video.find_streamer()
 
         for i, short in enumerate(shorts, start=1):

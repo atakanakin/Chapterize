@@ -5,6 +5,7 @@ from model.transcript import TranscriptionMode
 from model.chapter import Chapter
 from service.transcribe_audio import transcribe_audio
 from service.chapterize_transcript import chapterize_transcript
+from service.diarize_speakers import diarize_speakers
 from service.generate_subtitle import generate_subtitle
 from domain.paths import Paths
 from utils.load_chapters import load_chapters
@@ -24,7 +25,6 @@ class Audio:
         self,
         mode: TranscriptionMode = TranscriptionMode.BOTH,
         language: str = "tr",
-        num_speakers: Optional[int] = None,
     ):
         """
         Calls the transcription service.
@@ -32,7 +32,6 @@ class Audio:
         Args:
             mode: Transcription granularity.
             language: Language code of the speech.
-            num_speakers: Number of speakers, or None to estimate it.
 
         Returns:
             None
@@ -43,7 +42,6 @@ class Audio:
             audio_path=self.path,
             mode=mode,
             language=language,
-            num_speakers=num_speakers,
         )
         for transcript_path in transcripts:
             if ".sentence." in transcript_path.name:
@@ -78,7 +76,9 @@ class Audio:
 
         return
 
-    def generate_subtitles(self, write_titles: bool = True):
+    def generate_subtitles(
+        self, write_titles: bool = True, max_speakers: Optional[int] = None
+    ):
         """
         Generates subtitle files based on the existing chapters.
         Requires chapterize() to be called first.
@@ -92,11 +92,15 @@ class Audio:
             title_path = Paths.get_short_output_dir() / f"{self.path.stem}_{i}.txt"
             if write_titles:
                 title_path.write_text(ch.title.strip(), encoding="utf-8")
+            # Only the chosen clips need speakers: this is the slowest speech step.
+            print(f"-> Finding speakers {i}/{len(self.chapters)}...")
+            turns = diarize_speakers(self.path, ch.start, ch.end, max_speakers)
             generate_subtitle(
                 word_transcript_path=self._word_json_path,
                 output_path=subtitle_path,
                 start=float(ch.start),
                 end=float(ch.end),
+                turns=turns,
             )
             short = Short(
                 chapter=ch,
@@ -114,7 +118,7 @@ class Audio:
         filter_low_engagement: bool = True,
         write_titles: bool = True,
         language: str = "tr",
-        num_speakers: Optional[int] = None,
+        max_speakers: Optional[int] = None,
     ) -> List[Short]:
         """
         Runs the full pipeline: transcribe, chapterize, and generate subtitles.
@@ -122,8 +126,7 @@ class Audio:
         self.transcribe(
             mode=transcription_mode,
             language=language,
-            num_speakers=num_speakers,
         )
         self.chapterize(filter_low_engagement=filter_low_engagement)
-        self.generate_subtitles(write_titles=write_titles)
+        self.generate_subtitles(write_titles=write_titles, max_speakers=max_speakers)
         return self.shorts

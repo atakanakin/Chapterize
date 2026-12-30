@@ -31,27 +31,20 @@ def test_sentences_split_on_final_punctuation():
     from utils.transcript_format import build_sentences
 
     words = [
-        word("Nasılsın", 0.0, 0.5, "SPEAKER_00"),
-        word("abi?", 0.5, 1.0, "SPEAKER_00"),
-        word("İyiyim.", 1.1, 1.6, "SPEAKER_00"),
+        word("Nasılsın", 0.0, 0.5),
+        word("abi?", 0.5, 1.0),
+        word("İyiyim.", 1.1, 1.6),
     ]
     assert build_sentences(words) == [
-        {"start": 0.0, "end": 1.0, "text": "Nasılsın abi?", "speaker": "SPEAKER_00"},
-        {"start": 1.1, "end": 1.6, "text": "İyiyim.", "speaker": "SPEAKER_00"},
+        {"start": 0.0, "end": 1.0, "text": "Nasılsın abi?"},
+        {"start": 1.1, "end": 1.6, "text": "İyiyim."},
     ]
-
-
-def test_sentences_split_when_speaker_changes():
-    from utils.transcript_format import build_sentences
-
-    words = [word("evet", 0, 1, "SPEAKER_00"), word("hayır", 1, 2, "SPEAKER_01")]
-    assert [s["speaker"] for s in build_sentences(words)] == ["SPEAKER_00", "SPEAKER_01"]
 
 
 def test_sentences_split_on_long_pause():
     from utils.transcript_format import build_sentences
 
-    words = [word("bir", 0, 1, "SPEAKER_00"), word("iki", 3, 4, "SPEAKER_00")]
+    words = [word("bir", 0, 1), word("iki", 3, 4)]
     assert [s["text"] for s in build_sentences(words)] == ["bir", "iki"]
 
 

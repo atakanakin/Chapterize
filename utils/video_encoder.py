@@ -5,14 +5,15 @@ import subprocess
 from functools import cache
 from typing import Callable, List, Tuple
 
-import imageio_ffmpeg
+from utils.media import FFMPEG
 
 # Fastest first. Hardware encoders are much quicker and leave the CPU free.
-ENCODERS = [
+HARDWARE_ENCODERS = [
     ["-c:v", "h264_videotoolbox", "-q:v", "65"],  # Apple Silicon
     ["-c:v", "h264_nvenc", "-preset", "p5", "-cq", "21", "-b:v", "0"],  # NVIDIA
-    ["-c:v", "libx264", "-preset", "veryfast", "-crf", "18"],
 ]
+SOFTWARE_ENCODER = ["-c:v", "libx264", "-preset", "veryfast", "-crf", "18"]
+LIGHT_SOFTWARE_ENCODER = ["-c:v", "libx264", "-preset", "superfast", "-crf", "20"]
 
 
 def encoder_works(ffmpeg: str, encoder: List[str]) -> bool:
@@ -41,11 +42,17 @@ def _burns_subtitles(ffmpeg: str) -> bool:
 
 
 @cache
-def get_encoder() -> Tuple[str, List[str]]:
-    """Returns the ffmpeg executable to use and its encoder arguments."""
+def get_encoder(light: bool = False) -> Tuple[str, List[str]]:
+    """
+    Returns the ffmpeg executable to use and its encoder arguments.
+
+    light: spend less CPU when only software encoding is available.
+    """
     # The bundled build always has libass. The system one may know more encoders.
-    candidates = [imageio_ffmpeg.get_ffmpeg_exe(), shutil.which("ffmpeg")]
+    candidates = [FFMPEG, shutil.which("ffmpeg")]
     ffmpegs = [path for path in candidates if path and _burns_subtitles(path)]
-    ffmpeg, encoder = choose_encoder(ffmpegs, ENCODERS, encoder_works)
+    software = LIGHT_SOFTWARE_ENCODER if light else SOFTWARE_ENCODER
+    encoders = [*HARDWARE_ENCODERS, software]
+    ffmpeg, encoder = choose_encoder(ffmpegs, encoders, encoder_works)
     print(f"-> Video encoder: {encoder[1]}")
     return ffmpeg, encoder
