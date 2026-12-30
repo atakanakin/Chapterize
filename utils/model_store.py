@@ -1,8 +1,6 @@
 """Downloads the speech models once and keeps them outside data/, which every run wipes."""
 
 import gzip
-import io
-import tarfile
 import urllib.request
 from pathlib import Path
 from typing import Callable, Tuple
@@ -14,9 +12,6 @@ TINYASR_MODELS = (
     "https://raw.githubusercontent.com/dkaraush/tinyasr/"
     "c2e03f26442ab2e4b9e14c3919a85eede2f86d84/models"
 )
-SHERPA_RELEASES = "https://github.com/k2-fsa/sherpa-onnx/releases/download"
-SEGMENTATION = "sherpa-onnx-pyannote-segmentation-3-0"
-EMBEDDING = "3dspeaker_speech_campplus_sv_zh_en_16k-common_advanced.onnx"
 
 # A pack is named after the languages it holds. The first pack listing a language wins.
 LANGUAGE_PACKS = (
@@ -56,23 +51,3 @@ def get_asr_models(language: str) -> Tuple[Path, Path]:
         for name in files
     )
     return asr, vad
-
-
-def _segmentation_from_archive(archive: bytes) -> bytes:
-    with tarfile.open(fileobj=io.BytesIO(archive), mode="r:bz2") as tar:
-        return tar.extractfile(f"{SEGMENTATION}/model.int8.onnx").read()
-
-
-def get_diarization_models() -> Tuple[Path, Path]:
-    """Returns the paths of the segmentation and speaker embedding models."""
-    segmentation = fetch(
-        f"{SHERPA_RELEASES}/speaker-segmentation-models/{SEGMENTATION}.tar.bz2",
-        CACHE_DIR / "segmentation.int8.onnx",
-        _segmentation_from_archive,
-    )
-    # "recongition" is how the upstream release tag is spelled.
-    embedding = fetch(
-        f"{SHERPA_RELEASES}/speaker-recongition-models/{EMBEDDING}",
-        CACHE_DIR / EMBEDDING,
-    )
-    return segmentation, embedding

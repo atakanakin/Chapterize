@@ -16,7 +16,7 @@ def main():
     parser.add_argument(
         "--light",
         action="store_true",
-        help="Render 720x1280 with less CPU, for small servers",
+        help="Spend less CPU on encoding, for small servers",
     )
     args = parser.parse_args()
 

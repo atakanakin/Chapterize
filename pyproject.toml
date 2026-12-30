@@ -9,7 +9,6 @@ dependencies = [
     "imageio-ffmpeg>=0.6",
     "numpy>=2.0",
     "python-dotenv>=1.2.1",
-    "sherpa-onnx>=2.0.4",
     "yt-dlp[default]>=2026.12.12",
 ]
 

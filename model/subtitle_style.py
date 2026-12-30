@@ -18,7 +18,7 @@ class ASSStyle:
     outline: int = 3
     shadow: int = 1
 
-    alignment: int = 5
+    alignment: int = 2  # Bottom center
     margin_l: int = 40
     margin_r: int = 40
-    margin_v: int = 60
+    margin_v: int = 425  # Puts the text halfway between the center and the bottom

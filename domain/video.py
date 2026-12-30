@@ -10,7 +10,6 @@ from utils.media import probe
 from utils.video_encoder import get_encoder
 
 SHORT_SIZE = (1080, 1920)
-LIGHT_SHORT_SIZE = (720, 1280)
 STREAMER_SHARE = 6 / 16  # Top part of the split screen
 FONTS_DIR = "assets/fonts"
 
@@ -33,7 +32,7 @@ class Video:
         streamer_bbox: Optional[StreamerBBox] = None,
         light: bool = False,
     ):
-        """light: render smaller and faster, for machines with little CPU."""
+        """light: spend less CPU on encoding. The size stays the same."""
         self.path = Path(path)
         self.light = light
         self.streamer_bbox = streamer_bbox
@@ -51,7 +50,7 @@ class Video:
 
     def _layout(self) -> str:
         """Split screen (streamer top, content bottom), or a center crop without one."""
-        width, height = LIGHT_SHORT_SIZE if self.light else SHORT_SIZE
+        width, height = SHORT_SIZE
         streamer_height = int(height * STREAMER_SHARE)
         source_w, source_h = self.resolution
         frame = (0, 0, source_w, source_h)
