@@ -9,7 +9,7 @@ def extract_json(text: str) -> dict:
     """
     text = text.strip()
     if text.startswith("```"):
-        text = text.split("```")[1].strip()
+        text = text.split("```")[1].removeprefix("json").strip()
     return json.loads(text)
 
 

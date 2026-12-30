@@ -1,3 +1,5 @@
+from typing import Optional
+
 from domain.paths import Paths
 from domain.audio import Audio
 from domain.video import Video, VideoType
@@ -6,7 +8,9 @@ from service.download_video import download_video
 from utils.cleanup import cleanup_data_dir, move_shorts_to_final
 
 
-def run_pipeline(youtube_url: str) -> None:
+def run_pipeline(
+    youtube_url: str, language: str = "tr", num_speakers: Optional[int] = None
+) -> None:
     """
     Full pipeline to create shorts from a YouTube video.
     """
@@ -20,7 +24,7 @@ def run_pipeline(youtube_url: str) -> None:
     try:
         audio_file_path = download_audio(youtube_url)
         audio = Audio(audio_file_path)
-        shorts = Audio.run_all(audio)
+        shorts = audio.run_all(language=language, num_speakers=num_speakers)
 
         video_file_path = download_video(youtube_url)
         video = Video(
