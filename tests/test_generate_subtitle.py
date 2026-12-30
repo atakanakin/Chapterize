@@ -1,32 +1,48 @@
 import json
+import re
 
 import pytest
 
 
+def subtitle(tmp_path, spoken, turns=None, language="en"):
+    """Returns (start, end, style, text) per event, with the highlighted word in []."""
+    from service.generate_subtitle import generate_subtitle
+
+    words = tmp_path / "w.json"
+    items = [{"text": t, "start": a, "end": b} for t, a, b in spoken]
+    words.write_text(json.dumps({"language": language, "words": items}), encoding="utf-8")
+    generate_subtitle(words, tmp_path / "s.ass", 0.0, 100.0, turns)
+    events = []
+    for line in (tmp_path / "s.ass").read_text(encoding="utf-8").splitlines():
+        if line.startswith("Dialogue"):
+            _, start, end, style, *_, text = line.split(",", 9)
+            text = re.sub(r"\{\\fad[^}]*\}", "", text)
+            text = re.sub(r"\{\\r\}", "]", re.sub(r"\{\\1c[^}]*\}", "[", text))
+            events.append((start[5:], end[5:], style, text))
+    return events
+
+
 @pytest.mark.parametrize(
     "language, text, expected",
-    [("tr", "değişik ılık", "DEĞİŞİK ILIK"), ("en", "this is", "THIS IS")],
+    [("tr", "değişik", "[DEĞİŞİK]"), ("tr", "ılık", "[ILIK]"), ("en", "this", "[THIS]")],
 )
 def test_uppercase_follows_the_language(tmp_path, language, text, expected):
-    from service.generate_subtitle import generate_subtitle
-
-    words = tmp_path / "w.json"
-    word = {"text": text, "start": 0.0, "end": 1.0, "speaker": "SPEAKER_00"}
-    words.write_text(json.dumps({"language": language, "words": [word]}), encoding="utf-8")
-    generate_subtitle(words, tmp_path / "s.ass", 0.0, 1.0)
-    assert (tmp_path / "s.ass").read_text(encoding="utf-8").endswith(expected)
+    assert subtitle(tmp_path, [(text, 0, 1)], language=language)[0][3] == expected
 
 
-def test_words_take_the_style_of_their_speaker(tmp_path):
-    from service.generate_subtitle import generate_subtitle
+def test_words_stay_together_while_the_spoken_one_is_highlighted(tmp_path):
+    spoken = [("a", 1.0, 1.2), ("b", 1.3, 1.5), ("c", 1.5, 2.0)]
+    assert subtitle(tmp_path, spoken) == [
+        ("01.00", "01.30", "SPEAKER_00", "[A] B C"),
+        ("01.30", "01.50", "SPEAKER_00", "A [B] C"),
+        ("01.50", "02.00", "SPEAKER_00", "A B [C]"),
+    ]
 
-    words = tmp_path / "w.json"
-    spoken = [{"text": "a", "start": 10.0, "end": 11.0}, {"text": "b", "start": 11.0, "end": 12.0}]
-    words.write_text(json.dumps({"language": "en", "words": spoken}), encoding="utf-8")
-    turns = [(10.0, 11.0, 0), (11.0, 12.0, 1)]
-    generate_subtitle(words, tmp_path / "s.ass", 10.0, 12.0, turns)
-    events = (tmp_path / "s.ass").read_text(encoding="utf-8").splitlines()[-2:]
-    assert [e.split(",")[3] for e in events] == ["SPEAKER_00", "SPEAKER_01"]
+
+def test_group_takes_the_color_of_its_speaker(tmp_path):
+    spoken = [("a", 0.0, 1.0), ("b", 1.0, 2.0)]
+    events = subtitle(tmp_path, spoken, turns=[(0.0, 1.0, 0), (1.0, 2.0, 1)])
+    assert [e[2:] for e in events] == [("SPEAKER_00", "[A]"), ("SPEAKER_01", "[B]")]
 
 
 def test_six_speakers_get_six_colors():
