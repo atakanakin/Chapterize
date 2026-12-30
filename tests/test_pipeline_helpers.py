@@ -1,4 +1,8 @@
+import subprocess
+
 import pytest
+from imageio_ffmpeg import get_ffmpeg_exe
+from PIL import Image
 
 from domain.paths import Paths
 
@@ -18,8 +22,17 @@ def test_cleanup_creates_missing_data_dir(data_root):
     assert data_root.is_dir()
 
 
-@pytest.mark.parametrize("text", ['{"a": 1}', '```json\n{"a": 1}\n```', '```\n{"a": 1}\n```'])
-def test_extract_json_accepts_plain_and_fenced_replies(text):
-    from utils.llm_helper import extract_json
+def test_frames_are_jpegs_spread_over_the_video(data_root, tmp_path):
+    from utils.extract_frames import extract_frames
 
-    assert extract_json(text) == {"a": 1}
+    video = tmp_path / "v.mp4"
+    # Turns from black to white at 5 of 10 seconds.
+    graph = "color=black:size=64x36:rate=10:duration=10,drawbox=color=white:t=fill:enable='gte(t,5)'"
+    cmd = [get_ffmpeg_exe(), "-v", "error", "-f", "lavfi", "-i", graph, video]
+    subprocess.run(cmd, check=True)
+
+    frames = [Image.open(path) for path in extract_frames(video, frame_count=3)]
+
+    assert [f.format for f in frames] == ["JPEG"] * 3
+    brightness = [f.convert("L").getpixel((30, 18)) for f in frames]
+    assert brightness[0] < 50 and brightness[2] > 200

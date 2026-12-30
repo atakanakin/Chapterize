@@ -9,7 +9,7 @@ The pipeline performs the following steps:
   - Uses [TinyASR](https://github.com/dkaraush/tinyasr) for text and word timing.
   - Performs **Speaker Diarization** using `sherpa-onnx` to identify who is speaking.
   - Runs on the CPU, with about 70 MB of models and no PyTorch.
-- **Content Analysis:** Uses Gemini to split the transcript into **meaningful chapters** and filters them by engagement score.
+- **Content Analysis:** Uses Gemini to pick the moments that work as **standalone clips** and filters them by engagement score.
 - **Smart Video Processing:**
   - **Streamer Detection:** Automatically detects facecams/bounding boxes.
   - **Dynamic Layout:**
@@ -32,7 +32,7 @@ The pipeline performs the following steps:
 
 - Python **3.12**
 - `uv` ([https://docs.astral.sh/uv/](https://docs.astral.sh/uv/))
-- **Google Gemini API Key** (for summarization)
+- **Google Gemini API Key** (picks the clips and finds the facecam; the free tier is enough)
 - [Deno](https://deno.com) (`yt-dlp` needs it to download from YouTube)
 - An Apple Silicon Mac or x86-64 Linux. On other platforms, build TinyASR first with `scripts/build_tinyasr.sh` (needs Rust).
 
@@ -69,9 +69,20 @@ Fill in `.env`:
 
 ```env
 GEMINI_API_KEY=YOUR_GEMINI_API_KEY
-GEMINI_MODEL=GEMINI_3_FLASH
-ENGAGEMENT_THRESHOLD=0.6
+GEMINI_MODEL=gemini-helium,gemini-4-hydrogen
+GEMINI_VISION_MODEL=gemini-3.5-flash-lite,gemini-helium
+ENGAGEMENT_THRESHOLD=0.65
 ```
+
+Only the key is required. The others show the defaults:
+
+- `GEMINI_MODEL`: Picks the clips from the transcript, one request per video.
+- `GEMINI_VISION_MODEL`: Finds the facecam in three frames, one request per video.
+- `ENGAGEMENT_THRESHOLD`: Clips that score lower are not rendered.
+
+Both model settings take [model ids](https://aistudio.google.com/docs/models) in order of preference. The next one is used when a model is out of quota, overloaded or retired.
+
+Google does not publish the free limits for these models. In December 2026, users reported about 20 requests a day for Helium and for Hydrogen, and 500 for Flash-Lite. Your own limits are in [AI Studio](https://aistudio.google.com/rate-limit). On the free tier, Google may use what you send to improve its products.
 
 ---
 
