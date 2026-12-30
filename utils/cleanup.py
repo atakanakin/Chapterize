@@ -11,6 +11,7 @@ def cleanup_data_dir() -> None:
     lock_file = Paths.get_lock_file()
     if not lock_file.exists():
         base_dir = Paths._root
+        base_dir.mkdir(parents=True, exist_ok=True)
         for item in base_dir.iterdir():
             if item.is_file():
                 item.unlink()
