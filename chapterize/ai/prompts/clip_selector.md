@@ -35,6 +35,7 @@ The title is posted as the caption of the clip.
 - Write what a person would say to a friend, with a verb, not a headline or a topic label: "adam köpeğine maaş bağlamış", not "köpeğine maaş bağlayan adamın hikayesi".
 - Do not use empty teasers that fit any video, such as "bunu beklemiyordum", "olay nerelere gitti" or "çok şaşırdım". Do not give away the punchline either.
 - Give every title in the list a different structure.
+- Do not use swear words, also when the clip has them.
 - Promise only what happens in the clip. Leave out names and words that look misheard.
 
 # Engagement score

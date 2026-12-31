@@ -4,6 +4,7 @@ from pathlib import Path
 from typing import Dict, List
 
 from chapterize.models import Clip, ClipNotes, Transcript
+from chapterize.video.swearing import mask
 from chapterize.video.word_groups import SpokenWord, assign_speakers, group_words
 
 # &H[transparency][blue][green][red], from the most to the least talkative speaker
@@ -92,9 +93,11 @@ class SubtitleWriter:
         if not words:
             return False
         colors = _speaker_colors(words)
+        language = transcript.language
         events = []
         for group in group_words(words):
-            texts = [_upper(w.text, transcript.language) for w in group]
+            masked = [mask(w.text, notes.swear_words, language) for w in group]
+            texts = [_upper(text, language) for text in masked]
             events += self._events(group, texts, colors, clip.start)
         styles = [self._style_line(*item) for item in colors.items()]
         content = HEADER.format(styles="\n".join(styles), events="\n".join(events))
