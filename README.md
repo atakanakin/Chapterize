@@ -18,6 +18,7 @@ The pipeline performs the following steps:
 - **Dynamic Subtitles:**
   - Burns ASS subtitles into the video.
   - Shows up to four words at a time, on at most two lines, with the spoken word slightly brighter.
+  - Hides one letter of swear words ("f*ck"). There is no word list: Gemini marks them while it listens to the clip.
   - Applies **Contextual Coloring** to speakers based on talk-time rank (e.g., Main Speaker = White, Secondary = Gold).
 - **Production:** Outputs final short videos ready for publishing.
 

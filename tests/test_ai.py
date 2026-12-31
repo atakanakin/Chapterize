@@ -159,8 +159,10 @@ def test_missing_or_impossible_box_means_no_facecam(gemini, media, box):
     assert FacecamFinder(gemini.client, ["v"]).find(media) is None
 
 
-def heard(*speakers):
-    return {"lines": [{"line": i, "speaker": s} for i, s in enumerate(speakers)]}
+def heard(*speakers, suspects=()):
+    lines = [{"line": i, "speaker": s} for i, s in enumerate(speakers)]
+    words = [{"word": w, "meaning": "", "vulgar": v} for w, v in suspects]
+    return {"lines": lines, "suspects": words}
 
 
 def test_speakers_are_found_for_the_lines_of_the_clip(gemini, transcript, media):
@@ -174,3 +176,10 @@ def test_speakers_are_found_for_the_lines_of_the_clip(gemini, transcript, media)
     assert audio["mime_type"] == "audio/mp3"
     assert "1 [10.0-19.5] cümle3." in text["text"]
     assert "at most 2" in text["text"]
+
+
+def test_only_words_with_a_vulgar_meaning_are_swear_words(gemini, transcript, media):
+    gemini.replies["v"] = heard(0, suspects=[("siktir", True), ("sikke", False)])
+    listener = ClipListener(gemini.client, ["v"])
+    notes = listener.listen(media, transcript, Clip("", 20.0, 29.5, 1))
+    assert notes.swear_words == {"siktir"}

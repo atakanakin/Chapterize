@@ -50,6 +50,12 @@ def test_every_clip_becomes_a_short(video, tmp_path):
     assert all(s.path.stat().st_size for s in shorts)
 
 
+def test_swear_words_are_masked_in_the_title(video, tmp_path):
+    notes = ClipNotes(swear_words=frozenset(["siktir"]))
+    shorts = pipeline([Clip("adam siktir dedi", 0, 1, 0.9)], notes).run(video, tmp_path)
+    assert shorts[0].title == "adam s*ktir dedi"
+
+
 def test_broken_clip_does_not_stop_the_others(video, tmp_path):
     clips = [Clip("bozuk", 1, 0, 0.9), Clip("sağlam", 1, 2, 0.8)]
     shorts = pipeline(clips).run(video, tmp_path / "out")

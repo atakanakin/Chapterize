@@ -6,11 +6,12 @@ from chapterize.models import Clip, ClipNotes, Transcript, Word
 from chapterize.video.subtitles import SubtitleWriter
 
 
-def subtitle(tmp_path, spoken, turns=(), language="en"):
+def subtitle(tmp_path, spoken, turns=(), language="en", swear_words=()):
     """Returns (start, end, style, text) per event, with the highlighted word in []."""
     transcript = Transcript(language, [Word(*item) for item in spoken])
     path = tmp_path / "s.ass"
-    SubtitleWriter().write(path, transcript, Clip("", 0, 100, 1), ClipNotes(list(turns)))
+    notes = ClipNotes(list(turns), frozenset(swear_words))
+    SubtitleWriter().write(path, transcript, Clip("", 0, 100, 1), notes)
     events = []
     for line in path.read_text(encoding="utf-8").splitlines():
         if line.startswith("Dialogue"):
@@ -42,6 +43,12 @@ def test_group_takes_the_color_of_its_speaker(tmp_path):
     spoken = [("a", 0.0, 1.0), ("b", 1.0, 2.0)]
     events = subtitle(tmp_path, spoken, turns=[(0.0, 1.0, 0), (1.0, 2.0, 1)])
     assert [e[2:] for e in events] == [("Speaker0", "[A]"), ("Speaker1", "[B]")]
+
+
+def test_swear_words_are_masked(tmp_path):
+    spoken = [("hadi", 0, 1), ("siktir", 1, 2)]
+    events = subtitle(tmp_path, spoken, language="tr", swear_words=["siktir"])
+    assert events[1][3] == "HADİ [S*KTİR]"
 
 
 def test_speakers_have_different_colors(tmp_path):

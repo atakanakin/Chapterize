@@ -2,7 +2,7 @@ import base64
 from pathlib import Path
 from typing import List, Optional
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from chapterize.ai.gemini import GeminiClient
 from chapterize.media import encode_audio_clip
@@ -14,12 +14,21 @@ class Line(BaseModel):
     speaker: int
 
 
+class Suspect(BaseModel):
+    """The meaning comes first, because small models otherwise go by the spelling."""
+
+    word: str = Field(description="One word, exactly as written in the transcript")
+    meaning: str = Field(description="What it means in its sentence, in English")
+    vulgar: bool = Field(description="Whether that meaning is vulgar")
+
+
 class Heard(BaseModel):
     lines: List[Line]
+    suspects: List[Suspect]
 
 
 class ClipListener:
-    """Lets Gemini listen to a clip and tell who says each sentence of it."""
+    """Lets Gemini listen to a clip and tell who speaks and which words are swearing."""
 
     def __init__(self, gemini: GeminiClient, models: List[str]):
         self._gemini = gemini
@@ -55,4 +64,5 @@ class ClipListener:
             for i, s in enumerate(sentences)
             if i in speakers
         ]
-        return ClipNotes(turns=turns)
+        swear_words = frozenset(s.word for s in reply.suspects if s.vulgar)
+        return ClipNotes(turns, swear_words)

@@ -15,6 +15,7 @@ from chapterize.sources import Source
 from chapterize.speech.transcriber import Transcriber
 from chapterize.video.renderer import Renderer
 from chapterize.video.subtitles import SubtitleWriter
+from chapterize.video.swearing import mask
 
 log = logging.getLogger(__name__)
 LISTENERS = 4  # Clips sent to Gemini at the same time
@@ -99,7 +100,8 @@ class Pipeline:
                 output_dir.mkdir(parents=True, exist_ok=True)
                 # Moved when complete, so output_dir never holds a partial file.
                 path = Path(shutil.move(file, output_dir / file.name))
-                shorts.append(Short(clip.title, path))
+                title = mask(clip.title, heard.swear_words, transcript.language)
+                shorts.append(Short(title, path))
             if error and not shorts:
                 raise error
             return shorts
@@ -115,5 +117,5 @@ class Pipeline:
             return self._listener.listen(audio, transcript, clip, max_speakers)
         except Exception as error:
             # The short is still worth making in one color.
-            log.warning("'%s' gets one subtitle color: %s", clip.title, error)
+            log.warning("'%s' gets one subtitle color and no masked words: %s", clip.title, error)
             return ClipNotes()
