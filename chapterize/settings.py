@@ -4,8 +4,11 @@ import os
 from dataclasses import dataclass
 from pathlib import Path
 from typing import List, Mapping, Optional
+from zoneinfo import ZoneInfo
 
 from dotenv import load_dotenv
+
+from chapterize.publishing.schedule import Window, parse_windows
 
 PROJECT_DIR = Path(__file__).resolve().parent.parent
 
@@ -25,6 +28,28 @@ def _number(env: Mapping[str, str], name: str, default: str) -> float:
         raise SettingsError(f"{name} must be a number, not '{env[name]}'") from None
 
 
+def _windows(env: Mapping[str, str]) -> List[Window]:
+    try:
+        windows = parse_windows(env.get("POST_WINDOWS") or "12:00-15:00,18:00-22:00")
+    except ValueError as error:
+        raise SettingsError(f"POST_WINDOWS: {error}") from None
+    per_day = _number(env, "POSTS_PER_DAY", str(len(windows)))
+    if per_day != len(windows):
+        raise SettingsError(
+            f"POSTS_PER_DAY is {per_day:g}, but POST_WINDOWS has {len(windows)} ranges. "
+            "Each post of the day needs its own range"
+        )
+    return windows
+
+
+def _timezone(env: Mapping[str, str]) -> ZoneInfo:
+    name = env.get("TIMEZONE") or "Europe/Istanbul"
+    try:
+        return ZoneInfo(name)
+    except (KeyError, ValueError, OSError):
+        raise SettingsError(f"TIMEZONE '{name}' is unknown") from None
+
+
 @dataclass(frozen=True)
 class Settings:
     gemini_api_key: Optional[str]
@@ -34,6 +59,10 @@ class Settings:
     language: str
     light: bool
     youtube_cookies: Optional[Path]
+    buffer_api_key: Optional[str]
+    post_windows: List[Window]  # One post goes out in each, every day
+    timezone: ZoneInfo
+    youtube_category_id: str
     home: Path  # Queue and shorts that wait to be published
 
     @classmethod
@@ -57,6 +86,10 @@ class Settings:
             language=env.get("VIDEO_LANGUAGE") or "tr",
             light=(env.get("LIGHT") or "").lower() in ("1", "true", "yes"),
             youtube_cookies=Path(cookies).expanduser() if cookies else None,
+            buffer_api_key=env.get("BUFFER_API_KEY") or None,
+            post_windows=_windows(env),
+            timezone=_timezone(env),
+            youtube_category_id=env.get("YOUTUBE_CATEGORY_ID") or "24",
             home=Path(
                 env.get("CHAPTERIZE_HOME") or "~/.local/share/chapterize"
             ).expanduser(),

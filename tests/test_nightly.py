@@ -27,8 +27,18 @@ def store(tmp_path):
     return Store(tmp_path / "s.db")
 
 
-def nightly(store, tmp_path, results):
-    return Nightly(store, FakePipeline(results), tmp_path / "shorts")
+class FakePublisher:
+    def __init__(self, error=None):
+        self.error = error
+
+    def publish(self, now):
+        if self.error:
+            raise self.error
+        return ["zamanlandı"]
+
+
+def nightly(store, tmp_path, results, publisher=None):
+    return Nightly(store, FakePipeline(results), tmp_path / "shorts", publisher)
 
 
 def test_queued_videos_become_waiting_clips(store, tmp_path):
@@ -62,3 +72,23 @@ def test_leftovers_of_an_interrupted_run_are_replaced(store, tmp_path):
 
 def test_empty_queue_has_nothing_to_report(store, tmp_path):
     assert nightly(store, tmp_path, {}).process_queue() == []
+
+
+def test_clips_are_published_even_when_a_video_fails(store, tmp_path):
+    store.add_video("a")
+    report = nightly(store, tmp_path, {"a": OSError("x")}, FakePublisher()).run()
+    assert "x" in report[0] and report[-1] == "zamanlandı"
+
+
+def test_publishing_error_is_reported(store, tmp_path):
+    publisher = FakePublisher(RuntimeError("HTTP 401"))
+    store.add_video("a")
+    report = nightly(store, tmp_path, {"a": ["bir"]}, publisher).run()
+    assert "HTTP 401" in report[-1]
+    assert len(store.waiting_clips()) == 1
+
+
+def test_clips_wait_without_a_publisher(store, tmp_path):
+    store.add_video("a")
+    nightly(store, tmp_path, {"a": ["bir"]}).run()
+    assert len(store.waiting_clips()) == 1
