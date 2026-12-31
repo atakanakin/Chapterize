@@ -37,8 +37,27 @@ class FakePublisher:
         return ["zamanlandı"]
 
 
-def nightly(store, tmp_path, results, publisher=None):
-    return Nightly(store, FakePipeline(results), tmp_path / "shorts", publisher)
+def nightly(store, tmp_path, results, publisher=None, **options):
+    pipeline = FakePipeline(results)
+    return Nightly(store, pipeline, tmp_path / "shorts", publisher, **options)
+
+
+class FakeTelegram:
+    """Both the bot and its inbox."""
+
+    def __init__(self, store, error=None):
+        self.store = store
+        self.error = error
+        self.sent = []
+
+    def collect(self):
+        if self.error:
+            raise self.error
+        self.store.add_video("a")
+        return ["sıraya alındı"]
+
+    def send(self, text):
+        self.sent.append(text)
 
 
 def test_queued_videos_become_waiting_clips(store, tmp_path):
@@ -92,3 +111,32 @@ def test_clips_wait_without_a_publisher(store, tmp_path):
     store.add_video("a")
     nightly(store, tmp_path, {"a": ["bir"]}).run()
     assert len(store.waiting_clips()) == 1
+
+
+def test_links_sent_today_are_processed_and_reported_tonight(store, tmp_path):
+    telegram = FakeTelegram(store)
+    run = nightly(store, tmp_path, {"a": ["bir"]}, inbox=telegram, bot=telegram)
+    report = run.run()
+    assert [c.title for c in store.waiting_clips()] == ["bir"]
+    assert telegram.sent == ["\n".join(report)]
+
+
+def test_quiet_night_sends_no_message(store, tmp_path):
+    telegram = FakeTelegram(store)
+    nightly(store, tmp_path, {}, bot=telegram).run()
+    assert telegram.sent == []
+
+
+def test_unreachable_telegram_does_not_stop_the_queue(store, tmp_path):
+    store.add_video("b")
+    telegram = FakeTelegram(store, error=OSError("no network"))
+    report = nightly(store, tmp_path, {"b": ["bir"]}, inbox=telegram).run()
+    assert "no network" in report[0]
+    assert [c.title for c in store.waiting_clips()] == ["bir"]
+
+
+def test_last_failure_says_that_the_video_is_given_up(store, tmp_path):
+    store.add_video("a")
+    run = nightly(store, tmp_path, {"a": OSError("x")})
+    reports = [run.process_queue()[0] for _ in range(3)]
+    assert ["vazgeçtim" in report for report in reports] == [False, False, True]

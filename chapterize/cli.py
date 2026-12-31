@@ -5,11 +5,13 @@ import sys
 from datetime import datetime, timezone
 from pathlib import Path
 
+from chapterize.http import HttpError
 from chapterize.lock import AlreadyRunning, single_run
 from chapterize.publishing.buffer import BufferClient, BufferError
 from chapterize.publishing.publisher import Publisher
 from chapterize.publishing.schedule import Scheduler
 from chapterize.settings import Settings, SettingsError
+from chapterize.sources.telegram import TelegramBot, TelegramInbox
 from chapterize.store import Store
 
 DATABASE = "chapterize.db"
@@ -36,6 +38,8 @@ def _parser() -> argparse.ArgumentParser:
     add.add_argument("links", nargs="+", help="YouTube links")
 
     commands.add_parser("nightly", help="process the queue and publish, meant for cron")
+
+    commands.add_parser("collect", help="queue the links sent to the Telegram bot")
 
     publish = commands.add_parser("publish", help="schedule finished shorts on Buffer")
     publish.add_argument(
@@ -92,23 +96,46 @@ def _publish(args: argparse.Namespace, settings: Settings) -> None:
         print("\n".join(report) or "Nothing to do")
 
 
+def _telegram(settings: Settings) -> TelegramBot:
+    token = settings.require("telegram_bot_token")
+    return TelegramBot(token, settings.telegram_chat_id)
+
+
+def _collect(args: argparse.Namespace, settings: Settings) -> None:
+    with single_run(settings.home / "lock"):
+        store = Store(settings.home / DATABASE)
+        results = TelegramInbox(_telegram(settings), store).collect()
+        print("\n".join(results) or "No new message")
+
+
 def _nightly(args: argparse.Namespace, settings: Settings) -> None:
     from chapterize.nightly import Nightly
     from chapterize.pipeline import Pipeline
 
     with single_run(settings.home / "lock"):
         store = Store(settings.home / DATABASE)
+        # Without a chat id, the bot cannot tell its owner from strangers.
+        has_chat = settings.telegram_bot_token and settings.telegram_chat_id
+        bot = _telegram(settings) if has_chat else None
         nightly = Nightly(
             store,
             Pipeline.from_settings(settings),
             settings.home / "shorts",
             _publisher(settings, store) if settings.buffer_api_key else None,
             settings.youtube_cookies,
+            TelegramInbox(bot, store) if bot else None,
+            bot,
         )
         print("\n".join(nightly.run()) or "Nothing to do")
 
 
-COMMANDS = {"make": _make, "add": _add, "nightly": _nightly, "publish": _publish}
+COMMANDS = {
+    "make": _make,
+    "add": _add,
+    "collect": _collect,
+    "publish": _publish,
+    "nightly": _nightly,
+}
 
 
 def main() -> None:
@@ -118,5 +145,5 @@ def main() -> None:
     args = _parser().parse_args()
     try:
         COMMANDS[args.command](args, Settings.load())
-    except (SettingsError, AlreadyRunning, BufferError, ValueError) as error:
+    except (SettingsError, AlreadyRunning, BufferError, HttpError, ValueError) as error:
         sys.exit(f"Error: {error}")

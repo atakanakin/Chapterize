@@ -63,6 +63,8 @@ class Settings:
     post_windows: List[Window]  # One post goes out in each, every day
     timezone: ZoneInfo
     youtube_category_id: str
+    telegram_bot_token: Optional[str]
+    telegram_chat_id: Optional[str]
     home: Path  # Queue and shorts that wait to be published
 
     @classmethod
@@ -90,6 +92,8 @@ class Settings:
             post_windows=_windows(env),
             timezone=_timezone(env),
             youtube_category_id=env.get("YOUTUBE_CATEGORY_ID") or "24",
+            telegram_bot_token=env.get("TELEGRAM_BOT_TOKEN") or None,
+            telegram_chat_id=env.get("TELEGRAM_CHAT_ID") or None,
             home=Path(
                 env.get("CHAPTERIZE_HOME") or "~/.local/share/chapterize"
             ).expanduser(),
