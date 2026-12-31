@@ -2,8 +2,6 @@
 
 import json
 import subprocess
-from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-from threading import Thread
 
 import pytest
 from imageio_ffmpeg import get_ffmpeg_exe
@@ -34,31 +32,12 @@ class GeminiStub:
 
 
 @pytest.fixture
-def gemini():
+def gemini(serve):
     stub = GeminiStub()
-
-    class Handler(BaseHTTPRequestHandler):
-        def do_POST(self):
-            body = self.rfile.read(int(self.headers["Content-Length"]))
-            status, reply = stub.handle(json.loads(body))
-            payload = json.dumps(reply).encode()
-            self.send_response(status)
-            self.send_header("Content-Type", "application/json")
-            self.send_header("Content-Length", str(len(payload)))
-            self.end_headers()
-            self.wfile.write(payload)
-
-        def log_message(self, *args):
-            pass
-
-    server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
-    Thread(target=server.serve_forever, args=(0.01,), daemon=True).start()
-    url = f"http://127.0.0.1:{server.server_port}"
+    url = serve(lambda path, headers, body: stub.handle(json.loads(body)))
     options = {"base_url": url, "retry_options": {"attempts": 1}}
     stub.client = GeminiClient("test-key", options)
-    yield stub
-    server.shutdown()
-    server.server_close()
+    return stub
 
 
 @pytest.fixture

@@ -2,9 +2,13 @@ import argparse
 import dataclasses
 import logging
 import sys
+from datetime import datetime, timezone
 from pathlib import Path
 
 from chapterize.lock import AlreadyRunning, single_run
+from chapterize.publishing.buffer import BufferClient, BufferError
+from chapterize.publishing.publisher import Publisher
+from chapterize.publishing.schedule import Scheduler
 from chapterize.settings import Settings, SettingsError
 from chapterize.store import Store
 
@@ -31,7 +35,14 @@ def _parser() -> argparse.ArgumentParser:
     add = commands.add_parser("add", help="queue videos for the nightly run")
     add.add_argument("links", nargs="+", help="YouTube links")
 
-    commands.add_parser("nightly", help="process the queue, meant for cron")
+    commands.add_parser("nightly", help="process the queue and publish, meant for cron")
+
+    publish = commands.add_parser("publish", help="schedule finished shorts on Buffer")
+    publish.add_argument(
+        "--draft",
+        action="store_true",
+        help="only send the first short as a draft, to try the connection",
+    )
     return parser
 
 
@@ -64,21 +75,40 @@ def _add(args: argparse.Namespace, settings: Settings) -> None:
             print(f"{video_id}: {'queued' if added else 'already queued or done'}")
 
 
+def _publisher(settings: Settings, store: Store) -> Publisher:
+    return Publisher(
+        BufferClient(settings.require("buffer_api_key")),
+        store,
+        Scheduler(settings.post_windows, settings.timezone),
+        settings.youtube_category_id,
+    )
+
+
+def _publish(args: argparse.Namespace, settings: Settings) -> None:
+    with single_run(settings.home / "lock"):
+        publisher = _publisher(settings, Store(settings.home / DATABASE))
+        now = datetime.now(timezone.utc)
+        report = publisher.send_draft(now) if args.draft else publisher.publish(now)
+        print("\n".join(report) or "Nothing to do")
+
+
 def _nightly(args: argparse.Namespace, settings: Settings) -> None:
     from chapterize.nightly import Nightly
     from chapterize.pipeline import Pipeline
 
     with single_run(settings.home / "lock"):
+        store = Store(settings.home / DATABASE)
         nightly = Nightly(
-            Store(settings.home / DATABASE),
+            store,
             Pipeline.from_settings(settings),
             settings.home / "shorts",
+            _publisher(settings, store) if settings.buffer_api_key else None,
             settings.youtube_cookies,
         )
-        print("\n".join(nightly.process_queue()) or "Nothing to do")
+        print("\n".join(nightly.run()) or "Nothing to do")
 
 
-COMMANDS = {"make": _make, "add": _add, "nightly": _nightly}
+COMMANDS = {"make": _make, "add": _add, "nightly": _nightly, "publish": _publish}
 
 
 def main() -> None:
@@ -88,5 +118,5 @@ def main() -> None:
     args = _parser().parse_args()
     try:
         COMMANDS[args.command](args, Settings.load())
-    except (SettingsError, AlreadyRunning, ValueError) as error:
+    except (SettingsError, AlreadyRunning, BufferError, ValueError) as error:
         sys.exit(f"Error: {error}")

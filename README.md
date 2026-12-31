@@ -76,6 +76,24 @@ uv run chapterize nightly
 
 `nightly` makes shorts from every queued video. A video that fails is tried again in the next runs, three times in total, and does not stop the others. Only one run works at a time.
 
+## Publish through Buffer
+
+With `BUFFER_API_KEY` set, `nightly` also schedules the shorts on every channel connected to [Buffer](https://buffer.com), on all of them at the same time.
+
+```bash
+uv run chapterize publish --draft   # try it: sends one short as a draft
+uv run chapterize publish           # schedule the finished shorts now
+```
+
+- Create the key in Buffer under Settings > API. Keys made before December 3, 2026 cannot upload videos.
+- `POST_WINDOWS` holds the hours in which posts go out, such as `12:00-15:00,18:00-22:00`, in `TIMEZONE`. Each range gets one post a day at a random minute, so there must be `POSTS_PER_DAY` ranges.
+- New posts go after the latest one already scheduled in Buffer, also if you scheduled that one by hand.
+- Buffer's free plan holds 10 scheduled posts per channel. The other shorts wait and are scheduled in later runs.
+- Channels that are disconnected, locked or paused are skipped. Only channels that support automatic publishing work, so personal Instagram profiles do not.
+- `YOUTUBE_CATEGORY_ID` is the category on YouTube, `24` (Entertainment) by default.
+
+---
+
 The queue and the finished shorts are kept in `~/.local/share/chapterize`, or in the folder set as `CHAPTERIZE_HOME`.
 
 A 1 GB server without swap is enough. On an Oracle Cloud micro instance, rendering takes about 3 seconds per second of video. An M2 Mac renders about 6 times faster than real time.
@@ -110,6 +128,7 @@ chapterize/
   speech/       speech to text with TinyASR
   ai/           Gemini: clip selection, speakers, facecam. Prompts are in ai/prompts/
   video/        subtitles and rendering
+  publishing/   Buffer and the posting schedule
 ```
 
 - Working files live in a temporary folder that is removed after every run.
