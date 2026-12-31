@@ -1,6 +1,7 @@
 import pytest
 
 from chapterize.sources import open_source
+from chapterize.sources.youtube import find_video_ids
 
 
 @pytest.mark.parametrize(
@@ -26,6 +27,15 @@ def test_youtube_links_lead_to_the_same_video(link):
 def test_anything_else_is_refused(text):
     with pytest.raises(ValueError):
         open_source(text)
+
+
+def test_links_are_found_anywhere_in_a_text():
+    text = (
+        "şuna bak https://youtu.be/8XQIrFtAZ0k?si=x ve https://example.com\n"
+        "(https://www.youtube.com/watch?v=9bgHBcUaQZ4), youtu.be/8XQIrFtAZ0k"
+    )
+    assert find_video_ids(text) == ["8XQIrFtAZ0k", "9bgHBcUaQZ4"]
+    assert find_video_ids("merhaba") == []
 
 
 def test_local_file_is_used_in_place_under_a_safe_name(tmp_path):

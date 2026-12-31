@@ -34,6 +34,7 @@ class Settings:
     language: str
     light: bool
     youtube_cookies: Optional[Path]
+    home: Path  # Queue and shorts that wait to be published
 
     @classmethod
     def load(cls) -> "Settings":
@@ -56,6 +57,9 @@ class Settings:
             language=env.get("VIDEO_LANGUAGE") or "tr",
             light=(env.get("LIGHT") or "").lower() in ("1", "true", "yes"),
             youtube_cookies=Path(cookies).expanduser() if cookies else None,
+            home=Path(
+                env.get("CHAPTERIZE_HOME") or "~/.local/share/chapterize"
+            ).expanduser(),
         )
 
     def require(self, field: str) -> str:

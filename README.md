@@ -67,6 +67,17 @@ The source can also be a local video file. Shorts are written to `shorts/` as `{
 
 Options: `--out FOLDER`, `--lang en`, `--speakers 2` (maximum number of speakers), `--light`.
 
+## Work through a queue
+
+```bash
+uv run chapterize add "https://www.youtube.com/watch?v=VIDEO_ID"
+uv run chapterize nightly
+```
+
+`nightly` makes shorts from every queued video. A video that fails is tried again in the next runs, three times in total, and does not stop the others. Only one run works at a time.
+
+The queue and the finished shorts are kept in `~/.local/share/chapterize`, or in the folder set as `CHAPTERIZE_HOME`.
+
 A 1 GB server without swap is enough. On an Oracle Cloud micro instance, rendering takes about 3 seconds per second of video. An M2 Mac renders about 6 times faster than real time.
 
 ---
@@ -93,6 +104,8 @@ chapterize/
   cli.py        command line
   settings.py   everything read from .env
   pipeline.py   one video -> shorts
+  nightly.py    the unattended run over the queue
+  store.py      SQLite database with the queue and the finished shorts
   sources/      YouTube videos and local files
   speech/       speech to text with TinyASR
   ai/           Gemini: clip selection, speakers, facecam. Prompts are in ai/prompts/

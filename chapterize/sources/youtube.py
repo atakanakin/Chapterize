@@ -1,6 +1,6 @@
 import re
 from pathlib import Path
-from typing import Optional
+from typing import List, Optional
 
 MAX_HEIGHT = 1080
 VIDEO_URL = re.compile(
@@ -8,6 +8,11 @@ VIDEO_URL = re.compile(
     r"(?:youtube\.com/(?:watch\?(?:\S*?&)?v=|shorts/|live/|embed/)|youtu\.be/)"
     r"([\w-]{11})(?![\w-])"
 )
+
+
+def find_video_ids(text: str) -> List[str]:
+    """Returns the ids of all YouTube links in a text, each one once."""
+    return list(dict.fromkeys(VIDEO_URL.findall(text)))
 
 
 class YouTubeVideo:
