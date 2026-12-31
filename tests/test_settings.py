@@ -11,6 +11,10 @@ def test_defaults_need_no_environment():
     assert (settings.language, settings.light) == ("tr", False)
 
 
+def test_home_can_be_moved():
+    assert Settings.from_env({"CHAPTERIZE_HOME": "/srv/c"}).home == Path("/srv/c")
+
+
 def test_empty_values_count_as_missing():
     assert Settings.from_env({"GEMINI_MODEL": "", "LIGHT": ""}) == Settings.from_env({})
 
