@@ -2,6 +2,7 @@
 
 import json
 import subprocess
+import time
 
 import pytest
 from imageio_ffmpeg import get_ffmpeg_exe
@@ -9,7 +10,7 @@ from imageio_ffmpeg import get_ffmpeg_exe
 from chapterize.ai.clip_listener import ClipListener
 from chapterize.ai.clip_selector import ClipSelector
 from chapterize.ai.facecam_finder import FacecamFinder
-from chapterize.ai.gemini import GeminiClient
+from chapterize.ai.gemini import GeminiClient, GeminiUnavailable
 from chapterize.models import Box, Clip, Transcript, Word
 
 
@@ -24,6 +25,9 @@ class GeminiStub:
     def handle(self, request):
         self.requests.append(request)
         reply = self.replies[request["model"]]
+        if reply == "silence":
+            time.sleep(0.5)
+            return 200, {}
         if isinstance(reply, int):
             return reply, {"error": {"code": reply, "message": "stub error"}}
         text = {"type": "text", "text": json.dumps(reply)}
@@ -34,8 +38,8 @@ class GeminiStub:
 @pytest.fixture
 def gemini(serve):
     stub = GeminiStub()
-    url = serve(lambda path, headers, body: stub.handle(json.loads(body)))
-    options = {"base_url": url, "retry_options": {"attempts": 1}}
+    stub.url = serve(lambda path, headers, body: stub.handle(json.loads(body)))
+    options = {"base_url": stub.url, "retry_options": {"attempts": 1}}
     stub.client = GeminiClient("test-key", options)
     return stub
 
@@ -102,6 +106,13 @@ def test_next_model_is_used_when_one_is_unavailable(gemini, transcript, status):
     assert [r["model"] for r in gemini.requests] == ["a", "b"]
 
 
+def test_next_model_is_used_when_one_does_not_answer(gemini, transcript):
+    options = {"base_url": gemini.url, "retry_options": {"attempts": 1}, "timeout": 200}
+    gemini.client = GeminiClient("test-key", options)
+    gemini.replies = {"a": "silence", "b": {"clips": [clip(2, 5)]}}
+    assert len(select(gemini, transcript, ["a", "b"])) == 1
+
+
 def test_rejected_request_is_not_repeated_on_another_model(gemini, transcript):
     gemini.replies = {"a": 400, "b": {"clips": [clip(2, 5)]}}
     with pytest.raises(Exception, match="400"):
@@ -109,8 +120,8 @@ def test_rejected_request_is_not_repeated_on_another_model(gemini, transcript):
 
 
 def test_error_is_raised_when_no_model_is_available(gemini, transcript):
-    gemini.replies = {"a": 429, "b": 429}
-    with pytest.raises(Exception, match="429"):
+    gemini.replies = {"a": 503, "b": 429}
+    with pytest.raises(GeminiUnavailable, match=r"a: 503, b: 429"):
         select(gemini, transcript, ["a", "b"])
 
 

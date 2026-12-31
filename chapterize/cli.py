@@ -13,6 +13,7 @@ from chapterize.publishing.schedule import Scheduler
 from chapterize.settings import Settings, SettingsError
 from chapterize.sources.telegram import TelegramBot, TelegramInbox
 from chapterize.store import Store
+from chapterize.updater import update_yt_dlp
 
 DATABASE = "chapterize.db"
 
@@ -112,7 +113,9 @@ def _nightly(args: argparse.Namespace, settings: Settings) -> None:
     from chapterize.nightly import Nightly
     from chapterize.pipeline import Pipeline
 
-    with single_run(settings.home / "lock"):
+    # Cron can start collect in the same minute, which only takes some seconds.
+    with single_run(settings.home / "lock", wait=120):
+        update_yt_dlp()
         store = Store(settings.home / DATABASE)
         # Without a chat id, the bot cannot tell its owner from strangers.
         has_chat = settings.telegram_bot_token and settings.telegram_chat_id
@@ -139,7 +142,9 @@ COMMANDS = {
 
 
 def main() -> None:
-    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(message)s", datefmt="%H:%M:%S")
+    logging.basicConfig(
+        level=logging.INFO, format="%(asctime)s %(message)s", datefmt="%Y-%m-%d %H:%M:%S"
+    )
     logging.getLogger("httpx").setLevel(logging.WARNING)
     logging.getLogger("httpx2").setLevel(logging.WARNING)
     args = _parser().parse_args()
