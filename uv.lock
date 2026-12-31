@@ -233,14 +233,14 @@ wheels = [
 [[package]]
 name = "chapterize"
 version = "0.1.0"
-source = { virtual = "." }
+source = { editable = "." }
 dependencies = [
     { name = "google-genai" },
     { name = "imageio-ffmpeg" },
     { name = "numpy", version = "2.0.2", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.13'" },
     { name = "numpy", version = "2.2.6", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.13'" },
     { name = "python-dotenv" },
-    { name = "yt-dlp", extra = ["default"] },
+    { name = "yt-dlp", extra = ["default", "deno"] },
 ]
 
 [package.dev-dependencies]
@@ -255,7 +255,7 @@ requires-dist = [
     { name = "imageio-ffmpeg", specifier = ">=0.6" },
     { name = "numpy", specifier = ">=2.0" },
     { name = "python-dotenv", specifier = ">=1.2.1" },
-    { name = "yt-dlp", extras = ["default"], specifier = ">=2026.12.12" },
+    { name = "yt-dlp", extras = ["default", "deno"], specifier = ">=2026.12.12" },
 ]
 
 [package.metadata.requires-dev]
@@ -400,6 +400,19 @@ wheels = [
     { url = "https://files.pythonhosted.org/packages/e3/73/6503028a2105194d139a463e6b9c5586ace65ba6fb8120852e444a1a1c15/cryptography-51.0.1-pp312-pypy312_pp80-manylinux_2_34_aarch64.whl", hash = "sha256:113c0b44fd338759c34f3abeb13e702f1eafba3208ab17657a837871ce6be955", size = 4841127, upload-time = "2026-12-04T04:10:33.062Z" },
     { url = "https://files.pythonhosted.org/packages/76/4c/828e5e5b73593ed694896aaaa5ee532883529090932f6e1704169b56da0b/cryptography-51.0.1-pp312-pypy312_pp80-manylinux_2_34_x86_64.whl", hash = "sha256:1f4ade0139eedcecb3777744c75b200b1886ca5d039f817030f5b6f49fdc40b8", size = 4878349, upload-time = "2026-12-04T04:10:34.726Z" },
     { url = "https://files.pythonhosted.org/packages/e5/b7/c528a77e13748c9cca7c23a270e5bd7400ef3697cf0951b768ffab254d3a/cryptography-51.0.1-pp312-pypy312_pp80-win_amd64.whl", hash = "sha256:8d0835ab911560fe3f05a7788962702100bdc7a0673448f9079fe1daf5218a80", size = 3930455, upload-time = "2026-12-04T04:10:36.457Z" },
+]
+
+[[package]]
+name = "deno"
+version = "2.9.10"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/aa/a9/5132aa7cec5b2480a89a897798aef308312e97741e4e383fa77b9b132aa9/deno-2.9.10.tar.gz", hash = "sha256:958a5a6b29420a70e4ca2edf5663ae94e3a780f76b5e28ba269e8d7f4690792c", size = 8166, upload-time = "2026-12-22T15:02:34.207Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/68/19/3975b15498bddc6ebd33a3c600cb4ffbc3a686587c651669edaaeba733e3/deno-2.9.10-py3-none-macosx_10_12_x86_64.whl", hash = "sha256:8b3e3cb5d3fa7dd004b70c2762788a90f2084f8c5373b29fc076d505f8d05746", size = 44121900, upload-time = "2026-12-22T15:02:18.731Z" },
+    { url = "https://files.pythonhosted.org/packages/e5/d7/ab82fc094f40477c2cbb641406dc32ecbff5edd6800c9674d62e725de975/deno-2.9.10-py3-none-macosx_11_0_arm64.whl", hash = "sha256:20287722931cebd2c08783ae781fb798d54a96b8d0d982e732e6aa609ae8a3fb", size = 39618823, upload-time = "2026-12-22T15:02:22.134Z" },
+    { url = "https://files.pythonhosted.org/packages/c3/8f/fabfd21a58f06b6f8836d1b64e6fe6deb740b4f2064f73267ead97720248/deno-2.9.10-py3-none-manylinux_2_27_aarch64.whl", hash = "sha256:6dcde5c5c489a82498b476d1ae05e2fab320f87d2f6cad87863576f9927f9007", size = 40841065, upload-time = "2026-12-22T15:02:25.008Z" },
+    { url = "https://files.pythonhosted.org/packages/b9/60/b309b581879accc4eaabe136e21e2093d30e93b672de74be22f221a0164e/deno-2.9.10-py3-none-manylinux_2_27_x86_64.whl", hash = "sha256:566703b777f84e58031c46df743d02f98d76ddd25af11081b65ee103599a8dee", size = 43008925, upload-time = "2026-12-22T15:02:28.13Z" },
+    { url = "https://files.pythonhosted.org/packages/3a/c6/b5170c7e5b9dc6953bd2eaa3d0ddbf1225ae1ec4edefee79eb86a98c14fd/deno-2.9.10-py3-none-win_amd64.whl", hash = "sha256:d3adbccdb1e5e33d3ba738f75ae9ad690957dd82da461510a87cee5131042b66", size = 43116278, upload-time = "2026-12-22T15:02:31.141Z" },
 ]
 
 [[package]]
@@ -1015,6 +1028,9 @@ default = [
     { name = "urllib3" },
     { name = "websockets" },
     { name = "yt-dlp-ejs" },
+]
+deno = [
+    { name = "deno" },
 ]
 
 [[package]]

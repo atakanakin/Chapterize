@@ -1,5 +1,5 @@
 def test_first_working_encoder_wins():
-    from utils.video_encoder import choose_encoder
+    from chapterize.video.encoder import choose_encoder
 
     tried = []
 
@@ -13,7 +13,7 @@ def test_first_working_encoder_wins():
 
 
 def test_software_encoder_is_the_fallback():
-    from utils.video_encoder import choose_encoder
+    from chapterize.video.encoder import choose_encoder
 
     encoders = [["-c:v", "gpu"], ["-c:v", "cpu"]]
     chosen = choose_encoder(["a"], encoders, lambda ffmpeg, args: args[1] == "cpu")
@@ -21,7 +21,7 @@ def test_software_encoder_is_the_fallback():
 
 
 def test_this_machine_has_a_working_encoder():
-    from utils.video_encoder import encoder_works, get_encoder
+    from chapterize.video.encoder import encoder_works, get_encoder
 
     assert encoder_works(*get_encoder())
     assert encoder_works(*get_encoder(light=True))

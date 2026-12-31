@@ -9,12 +9,18 @@ dependencies = [
     "imageio-ffmpeg>=0.6",
     "numpy>=2.0",
     "python-dotenv>=1.2.1",
-    "yt-dlp[default]>=2026.12.12",
+    "yt-dlp[default,deno]>=2026.12.12",
 ]
+
+[project.scripts]
+chapterize = "chapterize.cli:main"
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
 
 [dependency-groups]
 dev = ["pillow>=12.0.0", "pytest>=8"]
 
 [tool.pytest.ini_options]
-pythonpath = ["."]
 testpaths = ["tests"]
