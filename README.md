@@ -21,65 +21,34 @@ The pipeline performs the following steps:
   - Applies **Contextual Coloring** to speakers based on talk-time rank (e.g., Main Speaker = White, Secondary = Gold).
 - **Production:** Outputs final short videos ready for publishing.
 
-## Additional Features
-
-- **Lock Mechanism**: Ensures only one instance of the pipeline runs at a time by creating a lock file in the data directory. If a lock file exists, the pipeline raises an error to prevent conflicts.
-- **Automatic Cleanup**: Before starting, the pipeline checks for the lock file. If absent, it cleans all files and subdirectories in the data directory to ensure a fresh start.
-- **Final Output Directory**: After processing, all generated short videos are moved from the internal shorts directory to a `final` directory located in the parent folder of the working directory, keeping outputs organized and accessible.
-
 ---
 
 ## Requirements
 
-- Python **3.12**
-- `uv` ([https://docs.astral.sh/uv/](https://docs.astral.sh/uv/))
-- **Google Gemini API Key** (picks the clips, finds the facecam and the speakers; the free tier is enough)
-- [Deno](https://deno.com) (`yt-dlp` needs it to download from YouTube)
 - An Apple Silicon Mac or x86-64 Linux. On other platforms, build TinyASR first with `scripts/build_tinyasr.sh` (needs Rust).
+- [`uv`](https://docs.astral.sh/uv/)
+- **Google Gemini API key** (picks the clips, finds the facecam and the speakers; the free tier is enough)
 
-ffmpeg does not have to be installed: a build with subtitle support comes with the dependencies.
-
-Required font:
-
-- `assets/fonts/Montserrat-Black.ttf` (already under assets/fonts)
-
----
+Everything else, including ffmpeg and the JavaScript runtime that `yt-dlp` needs, comes with the dependencies. The speech models (40 MB) are downloaded to `~/.cache/chapterize` on the first run.
 
 ## Setup
 
-1. **Install Dependencies:**
-
-   ```bash
-   uv python pin 3.12
-   uv sync
-   ```
-
-2. **Models:** Nothing to do. The first run downloads them to `~/.cache/chapterize`.
-
----
-
-## Environment Variables
-
-Copy the example file:
-
 ```bash
-cp example.env .env
+uv sync
+cp example.env .env   # then fill in GEMINI_API_KEY
 ```
 
-Fill in `.env`:
+## Settings
 
-```env
-GEMINI_API_KEY=YOUR_GEMINI_API_KEY
-GEMINI_MODEL=gemini-helium,gemini-4-hydrogen
-GEMINI_VISION_MODEL=gemini-3.5-flash-lite,gemini-helium
-ENGAGEMENT_THRESHOLD=0.65
-```
+Set in `.env`. Only the key is required, `example.env` shows the defaults.
 
-Only the key is required. The others show the defaults:
-
+- `GEMINI_API_KEY`
 - `GEMINI_MODEL`: Picks the clips from the transcript, one request per video.
-- `GEMINI_VISION_MODEL`: Finds the facecam in three frames, one request per video, and the speakers, one request per clip.
+- `GEMINI_VISION_MODEL`: Finds the facecam in three frames, one request per video, and listens to the clips, one request per clip.
 - `ENGAGEMENT_THRESHOLD`: Clips that score lower are not rendered.
+- `VIDEO_LANGUAGE`: Language spoken in the videos. Another language downloads its own 30-38 MB model.
+- `LIGHT`: Set to `true` to spend less CPU on encoding, for small servers. Shorts are 1080x1920 either way.
+- `YOUTUBE_COOKIES`: Path of a Netscape cookies file. Only needed where YouTube answers "Sign in to confirm you're not a bot", which is common on servers.
 
 Both model settings take [model ids](https://aistudio.google.com/docs/models) in order of preference. The next one is used when a model is out of quota, overloaded or retired.
 
@@ -87,40 +56,17 @@ Google does not publish the free limits for these models. In December 2026, user
 
 ---
 
-## Run
+## Make shorts from one video
 
 ```bash
-uv run main.py --video "https://www.youtube.com/watch?v=VIDEO_ID"
+uv run chapterize make "https://www.youtube.com/watch?v=VIDEO_ID"
 ```
 
-Options:
+The source can also be a local video file. Shorts are written to `shorts/` as `{video}_{number}.mp4`, with the title in a `.txt` file next to it.
 
-- `--lang`: Language spoken in the video. Default: `tr`. Another language downloads its own 30-38 MB model.
-- `--speakers`: Maximum number of speakers. It is estimated when omitted.
-- `--light`: Spends less CPU on encoding, for small servers. Shorts are 1080x1920 either way.
+Options: `--out FOLDER`, `--lang en`, `--speakers 2` (maximum number of speakers), `--light`.
 
-`--video` also accepts a local video file.
-
-### Small servers
-
-With `--light`, the pipeline runs on a server with 1 GB of RAM and no swap. On an Oracle Cloud micro instance, rendering takes about 3 seconds per second of video and leaves 500 MB of memory free. An M2 Mac renders about 6 times faster than real time.
-
-YouTube often blocks data center addresses with "Sign in to confirm you're not a bot". In that case, download the video elsewhere and pass the file:
-
-```bash
-uv run main.py --video ~/video.mp4 --light
-```
-
-Run the tests with `uv run pytest`.
-
-Default output directories:
-
-- Audio → `data/audio`
-- Transcript → `data/transcript`
-- Chapter → `data/chapter`
-- Subtitle → `data/subtitle`
-- Video → `data/video`
-- Intermediate shorts → `data/short` (moved to final directory after processing)
+A 1 GB server without swap is enough. On an Oracle Cloud micro instance, rendering takes about 3 seconds per second of video. An M2 Mac renders about 6 times faster than real time.
 
 ---
 
@@ -139,23 +85,22 @@ _Font:_ Montserrat Black (900).
 
 ---
 
-## Output
-
-For each generated short:
+## Code
 
 ```
-../final/ (parent directory of working directory)
-├── {video_id}_{index}.mp4
-├── {video_id}_{index}.txt   # chapter title
+chapterize/
+  cli.py        command line
+  settings.py   everything read from .env
+  pipeline.py   one video -> shorts
+  sources/      YouTube videos and local files
+  speech/       speech to text with TinyASR
+  ai/           Gemini: clip selection, speakers, facecam. Prompts are in ai/prompts/
+  video/        subtitles and rendering
 ```
 
-Intermediate files are stored in `data/` subdirectories and cleaned up after processing.
+- Working files live in a temporary folder that is removed after every run.
+- `speech/native/` holds the compiled TinyASR library (Apache-2.0, see `LICENSE-tinyasr`). Its commit is pinned in `scripts/build_tinyasr.sh` and must match the one in `speech/model_store.py`.
+- Each short is cut, cropped and subtitled in a single encode, with VideoToolbox on Apple Silicon, NVENC on NVIDIA and `libx264` elsewhere.
+- Only the audio of the selected clips is sent to Gemini. If that fails, the short is still made with one subtitle color.
 
----
-
-## Notes
-
-- **TinyASR library:** `native/` holds the compiled library (Apache-2.0, see `native/LICENSE-tinyasr`). Its commit is pinned in `scripts/build_tinyasr.sh` and must match the one in `utils/model_store.py`.
-- **Rendering:** Each short is cut, cropped and subtitled in a single encode. The encoder is picked per machine: VideoToolbox on Apple Silicon, NVENC on NVIDIA, otherwise `libx264`.
-- **Speakers:** Only the audio of the selected clips is sent to Gemini, not the whole video. If that fails, the short is still made with one subtitle color.
-- **Orchestration:** The entire pipeline logic lives in `run.py`.
+Run the tests with `uv run pytest`.
